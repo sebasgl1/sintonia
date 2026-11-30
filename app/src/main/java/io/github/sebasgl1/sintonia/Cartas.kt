@@ -31,7 +31,7 @@ object Cartas {
         Natural|Artificial
         Olvidable|Inolvidable
         Sobrevalorado|Subvalorado
-        Mala película|Buena película
+        Película para dormirse|Película para no parpadear
         Mal invento|Gran invento
         Comida económica|Comida de lujo
         Plan de viernes aburrido|Plan de viernes épico
@@ -156,7 +156,7 @@ object Cartas {
         Ciencia|Magia
         Sabe mal|Sabe delicioso
         Textura asquerosa|Textura agradable
-        Se escucha en la tienda|Se escucha en el carro
+        Música de tienda de barrio|Música de discoteca
         Reguetón viejo|Reguetón nuevo
         Música para estudiar|Música para rumbear
         Canción triste|Canción alegre
@@ -171,9 +171,9 @@ object Cartas {
         Comida de paseo|Comida de restaurante
         Almuerzo corriente|Almuerzo de domingo
         Frase de mamá|Frase de papá
-        Cosa que hace un tío en navidad|Cosa que hace una abuela en navidad
+        Tradición navideña aburrida|Tradición navideña épica
         Plan de pareja aburrido|Plan de pareja perfecto
-        Señal de que alguien te gusta débil|Señal de que alguien te gusta obvia
+        Señal sutil de que te gusta alguien|Señal obvia de que te gusta alguien
         Pregunta incómoda leve|Pregunta muy incómoda
         Tema para hablar con el taxista|Tema prohibido en la familia
         Chisme irrelevante|Chisme del año
@@ -188,7 +188,7 @@ object Cartas {
         Sueño normal|Sueño rarísimo
         Bueno para la resaca|Empeora la resaca
         Bebida de abuela|Bebida de rumba
-        Mejor hora para dormir temprano|Mejor hora para trasnochar
+        Plan para dormir temprano|Plan para trasnochar
         Madrugar|Trasnochar
         Productivo|Vago
         Dato inútil|Dato que salva vidas

@@ -63,6 +63,9 @@ class Game(private val ctx: Context) {
 
     fun toPsychic() { screen = Screen.Psychic }
 
+    /** El que miró no era el psíquico: se cambia el objetivo para que no valga lo que vio. */
+    fun backToHandoff() { match?.newTarget(); changed(); screen = Screen.Handoff }
+
     fun reroll() { if (match?.reroll() == true) changed() }
 
     fun toGuess() { needle = 90.0; screen = Screen.Guess }
@@ -99,7 +102,7 @@ class Game(private val ctx: Context) {
         prefs.edit().remove("state").apply()
     }
 
-    fun teamName(i: Int) = options.teams.getOrNull(i)?.ifBlank { "Equipo ${i + 1}" } ?: "Equipo ${i + 1}"
+    fun teamName(i: Int) = (match?.options ?: options).teams.getOrNull(i)?.ifBlank { "Equipo ${i + 1}" } ?: "Equipo ${i + 1}"
 
     // ---------- guardar ----------
 
@@ -146,6 +149,9 @@ class Game(private val ctx: Context) {
             .put("team", m.team).put("card", cardJson(m.card)).put("target", m.target)
             .put("rerolls", m.rerollsLeft).put("bonus", m.bonusRounds).put("catchUp", m.catchUp)
             .put("s0", m.scores[0]).put("s1", m.scores[1]).put("history", hist)
+            .put("opts", JSONObject().put("mode", m.options.mode.name).put("t0", m.options.teams[0]).put("t1", m.options.teams[1])
+                .put("goal", m.options.goal).put("coop", m.options.coopRounds).put("lr", m.options.leftRight)
+                .put("spicy", m.options.spicy).put("secs", m.options.guessSeconds))
             .put("screen", when (screen) { Screen.Reveal -> "reveal"; Screen.End -> "end"; else -> "handoff" })
         prefs.edit().putString("state", o.toString()).apply()
     }
@@ -154,7 +160,11 @@ class Game(private val ctx: Context) {
         val raw = prefs.getString("state", null) ?: return
         runCatching {
             val o = JSONObject(raw)
-            val m = Match(options, Cartas.todas)
+            val opts = o.optJSONObject("opts")?.let { j ->
+                Options(Mode.valueOf(j.getString("mode")), listOf(j.getString("t0"), j.getString("t1")), j.getInt("goal"),
+                    j.getInt("coop"), j.getBoolean("lr"), j.getBoolean("spicy"), j.getInt("secs"))
+            } ?: options
+            val m = Match(opts, Cartas.todas)
             val h = o.getJSONArray("history")
             val hist = (0 until h.length()).map { i ->
                 val r = h.getJSONObject(i)

@@ -171,7 +171,7 @@ fun App(game: Game, fx: SoundFx) {
                     Screen.End -> EndScreen(game)
                 }
             }
-            if (s != Screen.Psychic) {
+            if (!game.inGame || s == Screen.End) {
                 TextButton(
                     onClick = { game.sound = !game.sound; game.saveConfig() },
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).testTag("sound-toggle"),
@@ -339,7 +339,7 @@ fun Dial(needle: Double?, target: Double?, reveal: Float = 1f, modifier: Modifie
                 val labels = listOf(-2 to "2", -1 to "3", 0 to "4", 1 to "3", 2 to "2")
                 labels.forEach { (k, t) ->
                     val v = target + k * Scoring.BAND
-                    if (v in 1.0..179.0) drawLabel(t, cx, cy, rr * 0.86f, v)
+                    if (v in 1.0..179.0) drawLabel(t, cx, cy, rr * 0.86f, v, rr * 0.075f)
                 }
             }
         }
@@ -355,13 +355,16 @@ fun Dial(needle: Double?, target: Double?, reveal: Float = 1f, modifier: Modifie
     }
 }
 
-private fun DrawScope.drawLabel(t: String, cx: Float, cy: Float, rad: Float, v: Double) {
+private val labelPaint = android.graphics.Paint().apply {
+    color = android.graphics.Color.parseColor("#101227"); isFakeBoldText = true
+    textAlign = android.graphics.Paint.Align.CENTER; isAntiAlias = true
+}
+
+private fun DrawScope.drawLabel(t: String, cx: Float, cy: Float, rad: Float, v: Double, textPx: Float) {
     val a = Math.toRadians(180.0 - v)
     val p = Offset(cx + (rad * cos(a)).toFloat(), cy - (rad * sin(a)).toFloat())
-    drawContext.canvas.nativeCanvas.drawText(t, p.x, p.y + 12f, android.graphics.Paint().apply {
-        color = android.graphics.Color.parseColor("#101227"); textSize = 34f; isFakeBoldText = true
-        textAlign = android.graphics.Paint.Align.CENTER; isAntiAlias = true
-    })
+    labelPaint.textSize = textPx
+    drawContext.canvas.nativeCanvas.drawText(t, p.x, p.y + textPx * 0.35f, labelPaint)
 }
 
 /** Los dos extremos de la carta, debajo del dial. */
@@ -403,7 +406,8 @@ fun Scoreboard(game: Game) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
-            Text("Carta ${minOf(m.roundNumber, m.coopTotalRounds)} de ${m.coopTotalRounds}", Modifier.weight(1f))
+            val n = if (game.screen == Screen.Reveal || game.screen == Screen.End) m.history.size else m.roundNumber
+            Text("Carta ${minOf(n, m.coopTotalRounds)} de ${m.coopTotalRounds}", Modifier.weight(1f))
             Text("${m.coopScore} puntos", fontWeight = FontWeight.Bold, color = Sun)
         }
     }
@@ -428,7 +432,7 @@ fun HomeScreen(game: Game) {
         Dial(needle = 52.0, target = 128.0)
         CardBanner(Card("Frío", "Caliente"))
         Spacer(Modifier.height(18.dp))
-        Muted("Un solo celular · de 3 a 20 personas · sin internet")
+        Muted("Un solo celular · de 2 a 20 personas · sin internet")
     }
 }
 
@@ -494,7 +498,8 @@ fun SetupScreen(game: Game) {
                 Chip(label, o.guessSeconds == sec, "time-$sec") { game.options = o.copy(guessSeconds = sec) }
             }
         }
-        SectionTitle("Cartas")
+        SectionTitle("Cartas y sonido")
+        SwitchRow("🔊 Sonidos", "", game.sound, "sound") { game.sound = it }
         SwitchRow("🌶️ Cartas picantes", "Coqueteo, rumba, tusas y red flags. Para grupos de adultos.", o.spicy, "spicy") {
             game.options = o.copy(spicy = it)
         }
@@ -535,8 +540,14 @@ fun PsychicScreen(game: Game) {
     Page(bottom = {
         if (m.rerollsLeft > 0) { GhostButton("No se me ocurre nada: otra carta", "otra-carta") { game.reroll() }; Spacer(Modifier.height(10.dp)) }
         BigButton("Ya tengo mi pista: esconder", "esconder") { game.toGuess() }
+        TextButton(onClick = { game.backToHandoff() }, modifier = Modifier.fillMaxWidth().testTag("no-soy")) {
+            Text("No soy el psíquico, volver", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }) {
-        Text("🔮 Solo el psíquico", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Plum)
+        Text(
+            if (m.teamMode) "🔮 Psíquico de ${game.teamName(m.team)}" else "🔮 Solo el psíquico",
+            fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (m.teamMode) TeamColors[m.team] else Plum,
+        )
         Muted("El objetivo es la franja de colores. Piensa una pista que lo ubique entre los dos extremos.")
         Spacer(Modifier.height(18.dp))
         Dial(needle = null, target = m.target)
@@ -558,6 +569,7 @@ fun GuessScreen(game: Game) {
         LaunchedEffect(Unit) {
             while (left > 0) { delay(1000); left-- }
             buzz(ctx)
+            fx?.play(Fx.CERO)
         }
     }
     Page(scroll = false, bottom = {
@@ -590,7 +602,7 @@ fun SideBetScreen(game: Game) {
     val m = game.match ?: return
     val other = 1 - m.team
     Page(scroll = false, bottom = {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.weight(1f)) { BigButton("⬅ Izquierda", "izquierda", color = Teal) { game.finish(Side.IZQUIERDA) } }
             Box(Modifier.weight(1f)) { BigButton("Derecha ➡", "derecha", color = Coral) { game.finish(Side.DERECHA) } }
         }

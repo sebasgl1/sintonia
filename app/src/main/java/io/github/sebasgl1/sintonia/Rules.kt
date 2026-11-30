@@ -112,6 +112,9 @@ class Match(val options: Options, cards: List<Card>, seed: Long = System.nanoTim
         return true
     }
 
+    /** Objetivo nuevo con la misma carta (si lo vio quien no era el psíquico). */
+    fun newTarget() { target = Scoring.randomTarget(rnd) }
+
     fun lockGuess(g: Double) { guess = g.coerceIn(Scoring.MIN, Scoring.MAX) }
 
     val lockedGuess get() = guess
@@ -167,6 +170,10 @@ class Match(val options: Options, cards: List<Card>, seed: Long = System.nanoTim
         this.bonusRounds = bonus; this.catchUp = catchUp
         scores.copyInto(this.scores)
         this.history.clear(); this.history.addAll(history)
+        // Que no se repitan pronto las cartas que ya salieron
+        val seen = history.map { it.card }.toSet() + card
+        deck.removeAll { it in seen }
+        used.clear(); used.addAll(seen)
     }
 
     companion object {
