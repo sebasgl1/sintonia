@@ -79,6 +79,7 @@ class FlowTest {
             try {
                 tap("play")
                 tap("mode-juntos")
+                tap("acostado")                     // esta prueba juega con el celular derecho
                 repeat(4) { tap("cartas-menos") }   // 3 cartas
                 tap("start")
                 var guard = 0

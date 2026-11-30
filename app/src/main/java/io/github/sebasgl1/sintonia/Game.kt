@@ -36,6 +36,8 @@ class Game(private val ctx: Context) {
     var tick by mutableIntStateOf(0)
         private set
     var sound by mutableStateOf(true)
+    /** Jugar con el celular acostado (dial más grande). */
+    var landscape by mutableStateOf(true)
     /** Posición de la aguja mientras el equipo adivina. */
     var needle by mutableStateOf(90.0)
     var lastRound by mutableStateOf<Round?>(null)
@@ -117,6 +119,7 @@ class Game(private val ctx: Context) {
             .putBoolean("spicy", options.spicy)
             .putInt("guessSeconds", options.guessSeconds)
             .putBoolean("sound", sound)
+            .putBoolean("acostado", landscape)
             .apply()
     }
 
@@ -131,6 +134,7 @@ class Game(private val ctx: Context) {
             guessSeconds = prefs.getInt("guessSeconds", 0),
         )
         sound = prefs.getBoolean("sound", true)
+        landscape = prefs.getBoolean("acostado", true)
     }
 
     private fun cardJson(c: Card) = JSONObject().put("l", c.left).put("r", c.right).put("s", c.spicy)

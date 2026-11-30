@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -78,6 +79,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -159,7 +162,8 @@ fun App(game: Game, fx: SoundFx) {
     androidx.compose.runtime.CompositionLocalProvider(LocalFx provides fx) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(StableInsets)) {
             AnimatedContent(targetState = s, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { screen ->
-                when (screen) {
+                val lying = game.landscape && screen != Screen.Home && screen != Screen.HowTo && screen != Screen.Setup
+                Box(if (lying) Modifier.fillMaxSize().lyingDown() else Modifier.fillMaxSize()) { when (screen) {
                     Screen.Home -> HomeScreen(game)
                     Screen.HowTo -> HowToScreen(game)
                     Screen.Setup -> SetupScreen(game)
@@ -169,9 +173,9 @@ fun App(game: Game, fx: SoundFx) {
                     Screen.SideBet -> SideBetScreen(game)
                     Screen.Reveal -> RevealScreen(game)
                     Screen.End -> EndScreen(game)
-                }
+                } }
             }
-            if (!game.inGame || s == Screen.End) {
+            if (!game.inGame) {
                 TextButton(
                     onClick = { game.sound = !game.sound; game.saveConfig() },
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).testTag("sound-toggle"),
@@ -189,6 +193,17 @@ fun App(game: Game, fx: SoundFx) {
             dismissButton = { TextButton(onClick = { askQuit = false }) { Text("Seguir jugando") } },
         )
     }
+}
+
+/**
+ * Dibuja el contenido girado 90° (para ver con el celular acostado, girándolo hacia la izquierda),
+ * sin cambiar la orientación de Android. Los toques también se giran.
+ */
+fun Modifier.lyingDown() = layout { measurable, constraints ->
+    val w = constraints.maxWidth
+    val h = constraints.maxHeight
+    val p = measurable.measure(Constraints.fixed(h, w))
+    layout(w, h) { p.placeWithLayer((w - h) / 2, (h - w) / 2) { rotationZ = 90f } }
 }
 
 // ---------- Piezas comunes ----------
@@ -282,10 +297,13 @@ fun Stepper(label: String, value: Int, range: IntRange, tag: String, onChange: (
  * Si [onNeedle] no es null, se puede arrastrar o tocar para mover la aguja.
  */
 @Composable
-fun Dial(needle: Double?, target: Double?, reveal: Float = 1f, modifier: Modifier = Modifier, onNeedle: ((Double) -> Unit)? = null) {
+fun Dial(
+    needle: Double?, target: Double?, reveal: Float = 1f,
+    modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(1.75f), onNeedle: ((Double) -> Unit)? = null,
+) {
     val move by rememberUpdatedState(onNeedle)
     Canvas(
-        modifier.fillMaxWidth().aspectRatio(1.75f).testTag("dial")
+        modifier.testTag("dial")
             .pointerInput(onNeedle != null) {
                 if (onNeedle == null) return@pointerInput
                 fun valueAt(p: Offset): Double {
@@ -498,6 +516,10 @@ fun SetupScreen(game: Game) {
                 Chip(label, o.guessSeconds == sec, "time-$sec") { game.options = o.copy(guessSeconds = sec) }
             }
         }
+        SectionTitle("Pantalla")
+        SwitchRow("📱 Celular acostado", "Dial más grande. Durante la partida, gira el celular hacia la izquierda.", game.landscape, "acostado") {
+            game.landscape = it
+        }
         SectionTitle("Cartas y sonido")
         SwitchRow("🔊 Sonidos", "", game.sound, "sound") { game.sound = it }
         SwitchRow("🌶️ Cartas picantes", "Coqueteo, rumba, tusas y red flags. Para grupos de adultos.", o.spicy, "spicy") {
@@ -533,12 +555,47 @@ fun HandoffScreen(game: Game) {
     }
 }
 
+/**
+ * Pantalla con el dial. Con el celular acostado: dial grande a la izquierda (con los extremos de la carta debajo)
+ * y la información y los botones a la derecha. Con el celular derecho: todo en columna.
+ */
+@Composable
+fun DialScreen(
+    game: Game,
+    card: Card,
+    dial: @Composable (Modifier) -> Unit,
+    bottom: @Composable ColumnScope.() -> Unit,
+    info: @Composable ColumnScope.() -> Unit,
+) {
+    if (game.landscape) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Column(Modifier.weight(2f).fillMaxHeight()) {
+                dial(Modifier.weight(1f).fillMaxWidth())
+                CardBanner(card)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = info)
+                Spacer(Modifier.height(8.dp))
+                bottom()
+            }
+        }
+    } else {
+        Page(bottom = bottom) {
+            info()
+            Spacer(Modifier.height(14.dp))
+            dial(Modifier.fillMaxWidth().aspectRatio(1.75f))
+            CardBanner(card)
+        }
+    }
+}
+
 @Composable
 fun PsychicScreen(game: Game) {
     val m = game.match ?: return
     game.tick
-    Page(bottom = {
-        if (m.rerollsLeft > 0) { GhostButton("No se me ocurre nada: otra carta", "otra-carta") { game.reroll() }; Spacer(Modifier.height(10.dp)) }
+    DialScreen(game, m.card, dial = { Dial(needle = null, target = m.target, modifier = it) }, bottom = {
+        if (m.rerollsLeft > 0) { GhostButton("Otra carta", "otra-carta") { game.reroll() }; Spacer(Modifier.height(8.dp)) }
         BigButton("Ya tengo mi pista: esconder", "esconder") { game.toGuess() }
         TextButton(onClick = { game.backToHandoff() }, modifier = Modifier.fillMaxWidth().testTag("no-soy")) {
             Text("No soy el psíquico, volver", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -548,11 +605,8 @@ fun PsychicScreen(game: Game) {
             if (m.teamMode) "🔮 Psíquico de ${game.teamName(m.team)}" else "🔮 Solo el psíquico",
             fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (m.teamMode) TeamColors[m.team] else Plum,
         )
-        Muted("El objetivo es la franja de colores. Piensa una pista que lo ubique entre los dos extremos.")
-        Spacer(Modifier.height(18.dp))
-        Dial(needle = null, target = m.target)
-        CardBanner(m.card)
-        Spacer(Modifier.height(18.dp))
+        Muted("El objetivo es la franja de colores. Piensa una pista que lo ubique entre los dos extremos.", Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(10.dp))
         Muted("Cuando la tengas, esconde el objetivo, pasa el celular y di tu pista en voz alta. Nada de números ni de señalar.")
     }
 }
@@ -572,11 +626,16 @@ fun GuessScreen(game: Game) {
             fx?.play(Fx.CERO)
         }
     }
-    Page(scroll = false, bottom = {
+    DialScreen(game, m.card, dial = { mod ->
+        Dial(needle = game.needle, target = null, modifier = mod) { v ->
+            game.needle = v
+            if (abs(v - lastTick) >= 5.0) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); lastTick = v }
+        }
+    }, bottom = {
         BigButton("Bloquear respuesta", "bloquear") { fx?.play(Fx.BLOQUEAR); game.lockGuess() }
     }) {
         Scoreboard(game)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             if (m.teamMode) "${game.teamName(m.team)}: muevan la aguja a donde creen que está el objetivo."
             else "Muevan la aguja a donde creen que está el objetivo.",
@@ -586,14 +645,7 @@ fun GuessScreen(game: Game) {
             Text(if (left > 0) "⏱ ${left / 60}:${"%02d".format(left % 60)}" else "⏱ ¡Tiempo!", fontSize = 22.sp,
                 fontWeight = FontWeight.Bold, color = if (left <= 10) Coral else Sun, modifier = Modifier.padding(top = 6.dp))
         }
-        Spacer(Modifier.height(14.dp))
-        Dial(needle = game.needle, target = null) { v ->
-            game.needle = v
-            if (abs(v - lastTick) >= 5.0) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); lastTick = v }
-        }
-        CardBanner(m.card)
-        Spacer(Modifier.height(12.dp))
-        Muted("Arrastra o toca la media luna.", Modifier.fillMaxWidth(), TextAlign.Center)
+        Muted("Arrastra o toca la media luna.", Modifier.padding(top = 8.dp))
     }
 }
 
@@ -601,20 +653,21 @@ fun GuessScreen(game: Game) {
 fun SideBetScreen(game: Game) {
     val m = game.match ?: return
     val other = 1 - m.team
-    Page(scroll = false, bottom = {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    DialScreen(game, m.card, dial = { Dial(needle = m.lockedGuess, target = null, modifier = it) }, bottom = {
+        if (game.landscape) {
+            BigButton("⬅ Izquierda", "izquierda", color = Teal) { game.finish(Side.IZQUIERDA) }
+            Spacer(Modifier.height(8.dp))
+            BigButton("Derecha ➡", "derecha", color = Coral) { game.finish(Side.DERECHA) }
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.weight(1f)) { BigButton("⬅ Izquierda", "izquierda", color = Teal) { game.finish(Side.IZQUIERDA) } }
             Box(Modifier.weight(1f)) { BigButton("Derecha ➡", "derecha", color = Coral) { game.finish(Side.DERECHA) } }
         }
     }) {
         Scoreboard(game)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         Text(game.teamName(other), fontSize = 26.sp, fontWeight = FontWeight.Black, color = TeamColors[other])
         Text("¿El objetivo quedó a la izquierda o a la derecha de la aguja?", fontSize = 17.sp)
         Muted("Si aciertan, ganan 1 punto.")
-        Spacer(Modifier.height(14.dp))
-        Dial(needle = m.lockedGuess, target = null)
-        CardBanner(m.card)
     }
 }
 
@@ -632,18 +685,15 @@ fun RevealScreen(game: Game) {
         shown = true
         fx?.play(when (r.points) { 4 -> Fx.DIANA; 0 -> Fx.CERO; else -> Fx.BIEN })
     }
-    Page(bottom = {
+    DialScreen(game, r.card, dial = { Dial(needle = r.guess, target = r.target, reveal = anim.value, modifier = it) }, bottom = {
         BigButton(if (m.over) "Ver resultado" else "Siguiente ronda", "siguiente", enabled = shown) { game.next() }
     }) {
         Scoreboard(game)
-        Spacer(Modifier.height(14.dp))
-        Dial(needle = r.guess, target = r.target, reveal = anim.value)
-        CardBanner(r.card)
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
         if (shown) {
             Text(
                 when (r.points) { 4 -> "🎯 ¡En el centro! 4 puntos"; 3 -> "¡Muy cerca! 3 puntos"; 2 -> "Casi… 2 puntos"; else -> "Fuera del objetivo: 0 puntos" },
-                fontSize = 24.sp, fontWeight = FontWeight.Black, color = if (r.points > 0) Sun else Coral, modifier = Modifier.testTag("resultado"),
+                fontSize = 22.sp, fontWeight = FontWeight.Black, color = if (r.points > 0) Sun else Coral, modifier = Modifier.testTag("resultado"),
             )
             if (m.teamMode) {
                 Muted("Para ${game.teamName(r.team)}", Modifier.padding(top = 2.dp))
@@ -655,10 +705,10 @@ fun RevealScreen(game: Game) {
                             false -> "❌ $other no acertó el lado"
                             null -> "Dieron en el centro: la apuesta de $other no cuenta"
                         },
-                        fontSize = 17.sp, modifier = Modifier.padding(top = 10.dp),
+                        fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                if (m.catchUp && !m.over) Text("¡Remontada! ${game.teamName(m.team)} juega otra vez.", color = Sun, modifier = Modifier.padding(top = 10.dp))
+                if (m.catchUp && !m.over) Text("¡Remontada! ${game.teamName(m.team)} juega otra vez.", color = Sun, modifier = Modifier.padding(top = 8.dp))
             } else if (r.points == 4) {
                 Text("🎁 ¡Carta extra!", color = Sun, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
             }
