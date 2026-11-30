@@ -47,6 +47,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -156,17 +162,22 @@ fun App(game: Game, fx: SoundFx) {
     LaunchedEffect(game.sound) { fx.enabled = game.sound }
 
     BackHandler(enabled = s != Screen.Home) {
-        if (game.inGame) askQuit = true else game.screen = Screen.Home
+        when {
+            game.inGame -> askQuit = true
+            s == Screen.MyCards -> game.screen = Screen.Setup
+            else -> game.screen = Screen.Home
+        }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalFx provides fx) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(StableInsets)) {
             AnimatedContent(targetState = s, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { screen ->
-                val lying = game.landscape && screen != Screen.Home && screen != Screen.HowTo && screen != Screen.Setup
+                val lying = game.landscape && screen != Screen.Home && screen != Screen.HowTo && screen != Screen.Setup && screen != Screen.MyCards
                 Box(if (lying) Modifier.fillMaxSize().lyingDown() else Modifier.fillMaxSize()) { when (screen) {
                     Screen.Home -> HomeScreen(game)
                     Screen.HowTo -> HowToScreen(game)
                     Screen.Setup -> SetupScreen(game)
+                    Screen.MyCards -> MyCardsScreen(game)
                     Screen.Handoff -> HandoffScreen(game)
                     Screen.Psychic -> PsychicScreen(game)
                     Screen.Guess -> GuessScreen(game)
@@ -294,6 +305,7 @@ fun Stepper(label: String, value: Int, range: IntRange, tag: String, onChange: (
 
 /**
  * Media luna del juego. [needle] y [target] van de 0 (izquierda) a 180 (derecha).
+ * [reveal] abre la cortina que tapa el objetivo (0 = tapado, 1 = destapado).
  * Si [onNeedle] no es null, se puede arrastrar o tocar para mover la aguja.
  */
 @Composable
@@ -340,25 +352,42 @@ fun Dial(
             drawLine(Color(0x22101227), Offset(cx + (r * 0.86f * cos(a)).toFloat(), cy - (r * 0.86f * sin(a)).toFloat()),
                 Offset(cx + (r * cos(a)).toFloat(), cy - (r * sin(a)).toFloat()), 3f)
         }
-        // Objetivo
+        // Objetivo: franjas con color y rayas (se distinguen aunque haya poca luz o no se vean bien los colores)
         if (target != null && reveal > 0f) {
-            val rr = r * (0.55f + 0.45f * reveal)
-            val tl = Offset(cx - rr, cy - rr)
-            val bx = Size(rr * 2, rr * 2)
-            fun band(half: Double, color: Color) {
+            fun band(half: Double, color: Color, stripes: Int) {
                 val a = (target - half).coerceIn(0.0, 180.0)
                 val b = (target + half).coerceIn(0.0, 180.0)
-                if (b > a) drawArc(color.copy(alpha = reveal), (180 + a).toFloat(), (b - a).toFloat(), true, tl, bx)
-            }
-            band(Scoring.BAND * 2.5, Band2)
-            band(Scoring.BAND * 1.5, Band3)
-            band(Scoring.BAND * 0.5, Band4)
-            if (reveal > 0.6f) {
-                val labels = listOf(-2 to "2", -1 to "3", 0 to "4", 1 to "3", 2 to "2")
-                labels.forEach { (k, t) ->
-                    val v = target + k * Scoring.BAND
-                    if (v in 1.0..179.0) drawLabel(t, cx, cy, rr * 0.86f, v, rr * 0.075f)
+                if (b <= a) return
+                drawArc(color, (180 + a).toFloat(), (b - a).toFloat(), true, topLeft, box)
+                if (stripes > 0) {
+                    val path = Path().apply {
+                        moveTo(cx, cy)
+                        arcTo(Rect(topLeft, box), (180 + a).toFloat(), (b - a).toFloat(), false)
+                        close()
+                    }
+                    clipPath(path) {
+                        val step = r / (6f * stripes)
+                        var x = cx - r * 2
+                        while (x < cx + r * 2) {
+                            drawLine(Color(0x33101227), Offset(x, cy), Offset(x + r, cy - r), r * 0.012f * stripes)
+                            x += step
+                        }
+                    }
                 }
+            }
+            band(Scoring.BAND * 2.5, Band2, 0)
+            band(Scoring.BAND * 1.5, Band3, 1)
+            band(Scoring.BAND * 0.5, Band4, 2)
+            listOf(-2 to "2", -1 to "3", 0 to "4", 1 to "3", 2 to "2").forEach { (k, t) ->
+                val v = target + k * Scoring.BAND
+                if (v in 1.0..179.0) drawLabel(t, cx, cy, r * 0.86f, v, r * 0.075f)
+            }
+            // Cortina: tapa el objetivo y se abre de izquierda a derecha, como en el juego de mesa
+            if (reveal < 1f) {
+                val start = 180f * reveal
+                drawArc(Panel, 180f + start, 180f - start, true, Offset(cx - r - 1f, cy - r - 1f), Size(r * 2 + 2f, r * 2 + 2f))
+                val a = Math.toRadians(180.0 - start)
+                drawLine(Sun, Offset(cx, cy), Offset(cx + (r * cos(a)).toFloat(), cy - (r * sin(a)).toFloat()), 6f, StrokeCap.Round)
             }
         }
         // Aguja
@@ -385,6 +414,39 @@ private fun DrawScope.drawLabel(t: String, cx: Float, cy: Float, rad: Float, v: 
     drawContext.canvas.nativeCanvas.drawText(t, p.x, p.y + textPx * 0.35f, labelPaint)
 }
 
+/** Confeti que cae cuando dan en el centro. */
+@Composable
+fun Confetti(modifier: Modifier = Modifier) {
+    val t = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { t.animateTo(1f, tween(2200)) }
+    val pieces = remember {
+        val rnd = kotlin.random.Random(System.nanoTime())
+        List(70) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.4f, 0.6f + rnd.nextFloat(), rnd.nextFloat() * 360f, rnd.nextInt(4).toFloat()) }
+    }
+    val colors = listOf(Sun, Coral, Teal, Plum)
+    Canvas(modifier.fillMaxSize()) {
+        val p = t.value
+        if (p >= 1f) return@Canvas
+        pieces.forEach { (x, y0, speed, rot, c) ->
+            val y = (y0 - 0.4f + p * speed * 1.6f) * size.height
+            val xx = x * size.width + sin((p * 6 + rot).toDouble()).toFloat() * 18f
+            rotate(rot + p * 540f, Offset(xx, y)) {
+                drawRect(colors[c.toInt()].copy(alpha = 1f - p * 0.6f), Offset(xx - 6f, y - 10f), Size(12f, 20f))
+            }
+        }
+    }
+}
+
+/** Vibración corta al revelar; doble y más larga si dieron en el centro. */
+fun revealBuzz(ctx: Context, bullseye: Boolean) {
+    runCatching {
+        ctx.getSystemService(Vibrator::class.java)?.vibrate(
+            if (bullseye) VibrationEffect.createWaveform(longArrayOf(0, 90, 70, 220), -1)
+            else VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
+        )
+    }
+}
+
 /** Los dos extremos de la carta, debajo del dial. */
 @Composable
 fun CardBanner(card: Card) {
@@ -395,6 +457,16 @@ fun CardBanner(card: Card) {
         Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Coral).padding(12.dp).testTag("carta-der"), contentAlignment = Alignment.CenterEnd) {
             Text("${card.right} ➡", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.End)
         }
+    }
+}
+
+/** La pista escrita por el psíquico, grande y entre comillas. */
+@Composable
+fun ClueLine(clue: String, psychic: String?) {
+    if (clue.isBlank()) return
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp)) {
+        Muted(if (psychic != null) "Pista de $psychic" else "La pista")
+        Text("“$clue”", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Sun, modifier = Modifier.testTag("pista"))
     }
 }
 
@@ -461,12 +533,14 @@ fun HowToScreen(game: Game) {
         Spacer(Modifier.height(14.dp))
         val rules = listOf(
             "🎯 La idea" to "Hay un objetivo escondido en la media luna, entre dos extremos (por ejemplo Frío ↔ Caliente). Solo el psíquico lo ve.",
-            "🔮 El psíquico" to "Mira la carta y el objetivo en secreto, y dice en voz alta UNA pista que lo ubique. Si el objetivo está casi en Caliente, podría decir \"una sopa recién servida\".",
-            "🧭 Su equipo" to "Discute y mueve la aguja a donde cree que está el objetivo. Cuando estén de acuerdo, bloquean.",
+            "🔮 El psíquico" to "Mira la carta y el objetivo en secreto, y dice en voz alta UNA pista que lo ubique. Si el objetivo está casi en Caliente, podría decir \"una sopa recién servida\". Si escribieron los nombres, la app dice a quién le toca.",
+            "🧭 Su equipo" to "Discute y mueve la aguja a donde cree que está el objetivo. Con ◀ ▶ se ajusta grado a grado. Cuando estén de acuerdo, bloquean.",
             "↔️ El otro equipo" to "Apuesta si el objetivo quedó a la izquierda o a la derecha de la aguja. Si acierta, gana 1 punto (salvo que hayan dado en el centro).",
             "🏅 Puntos" to "Centro: 4 · al lado: 3 · borde: 2. Si un equipo da en el centro y sigue perdiendo, juega otra vez.",
             "🏆 Ganar" to "Gana el primer equipo en llegar a la meta (10 puntos por defecto). Si empatan arriba de la meta, sigue hasta que uno pase adelante.",
             "🤝 Todos juntos" to "Sin equipos: juegan todos contra el dial y suman puntos. Dar en el centro regala una carta extra.",
+            "🃏 Paquetes y cartas propias" to "Escojan los temas que quieran y creen cartas con los chistes de su parche en \"Mis cartas\". Las que ya salieron en los últimos días quedan de últimas.",
+            "✍️ Pista escrita" to "Si la activan, el psíquico escribe su pista y queda en pantalla mientras adivinan. Al final se ven todas en el resumen.",
             "🚫 Reglas de la pista" to "Nada de números, porcentajes ni señalar. La pista debe ser una idea, no una posición.",
         )
         rules.forEach { (t, d) ->
@@ -478,11 +552,48 @@ fun HowToScreen(game: Game) {
     }
 }
 
+/** Nombres de jugadores: campo para agregar y etiquetas para quitar. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PlayersEditor(title: String, names: List<String>, tag: String, onChange: (List<String>) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    fun add() {
+        val n = text.trim().take(16)
+        if (n.isNotEmpty() && names.none { it.equals(n, ignoreCase = true) }) onChange(names + n)
+        text = ""
+    }
+    Text(title, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it }, singleLine = true, placeholder = { Text("Nombre") },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { add() }),
+            modifier = Modifier.weight(1f).testTag("$tag-input"),
+        )
+        TextButton(onClick = { add() }, modifier = Modifier.testTag("$tag-add")) { Text("Agregar") }
+    }
+    if (names.isNotEmpty()) {
+        FlowRow(Modifier.padding(top = 6.dp)) {
+            names.forEach { n ->
+                Box(
+                    Modifier.padding(end = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface)
+                        .clickable { onChange(names - n) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                ) { Text("$n  ✕", fontSize = 14.sp) }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SetupScreen(game: Game) {
     val o = game.options
-    Page(bottom = { BigButton("¡A jugar!", "start") { game.start() } }) {
+    val available = game.availableCards(o)
+    Page(bottom = {
+        if (available < 5) Muted(if (available == 0) "Escojan al menos un paquete con cartas." else "Hay pocas cartas: se van a repetir.",
+            Modifier.fillMaxWidth().padding(bottom = 6.dp), TextAlign.Center)
+        BigButton("¡A jugar!", "start", enabled = available > 0) { game.start() }
+    }) {
         Text("Nueva partida", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         SectionTitle("Modo")
         FlowRow {
@@ -495,11 +606,14 @@ fun SetupScreen(game: Game) {
                 OutlinedTextField(
                     value = o.teams[i],
                     onValueChange = { v -> game.options = o.copy(teams = o.teams.toMutableList().also { it[i] = v.take(18) }) },
-                    label = { Text("Equipo ${i + 1}") },
+                    label = { Text("Nombre del equipo ${i + 1}") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions.Default,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("team-$i"),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("team-$i"),
                 )
+                PlayersEditor("Jugadores (opcional: así la app dice quién es el psíquico)", o.players.getOrElse(i) { emptyList() }, "players-$i") { list ->
+                    game.options = o.copy(players = o.players.toMutableList().also { while (it.size < 2) it += emptyList<String>(); it[i] = list })
+                }
+                Spacer(Modifier.height(6.dp))
             }
             SectionTitle("Reglas")
             Stepper("Puntos para ganar", o.goal, 5..20, "meta") { game.options = o.copy(goal = it) }
@@ -507,8 +621,15 @@ fun SetupScreen(game: Game) {
                 game.options = o.copy(leftRight = it)
             }
         } else {
+            SectionTitle("Jugadores")
+            PlayersEditor("Opcional: así la app dice quién da la pista en cada carta", o.players.getOrElse(0) { emptyList() }, "players-0") { list ->
+                game.options = o.copy(players = listOf(list, o.players.getOrElse(1) { emptyList() }))
+            }
             SectionTitle("Reglas")
             Stepper("Cartas", o.coopRounds, 3..15, "cartas") { game.options = o.copy(coopRounds = it) }
+        }
+        SwitchRow("✍️ Pista escrita", "El psíquico escribe su pista y queda en pantalla mientras adivinan.", o.writtenClue, "pista-escrita") {
+            game.options = o.copy(writtenClue = it)
         }
         SectionTitle("Tiempo para adivinar")
         FlowRow {
@@ -516,14 +637,58 @@ fun SetupScreen(game: Game) {
                 Chip(label, o.guessSeconds == sec, "time-$sec") { game.options = o.copy(guessSeconds = sec) }
             }
         }
-        SectionTitle("Pantalla")
+        SectionTitle("Paquetes de cartas · $available cartas")
+        FlowRow {
+            Cartas.packs.forEach { p ->
+                val on = p.id in o.packs
+                Chip("${p.emoji} ${p.name} (${game.packCount(p.id)})", on, "pack-${p.id}") {
+                    game.options = o.copy(packs = if (on) o.packs - p.id else o.packs + p.id)
+                }
+            }
+            val on = Cartas.MIAS in o.packs
+            Chip("⭐ Mis cartas (${game.myCards.size})", on, "pack-mias") {
+                game.options = o.copy(packs = if (on) o.packs - Cartas.MIAS else o.packs + Cartas.MIAS)
+            }
+        }
+        Muted("🌶️ El paquete picante es para grupos de adultos: coqueteo, rumba, tusas y red flags.")
+        Spacer(Modifier.height(8.dp))
+        GhostButton("⭐ Crear mis cartas", "mis-cartas") { game.screen = Screen.MyCards }
+        SectionTitle("Pantalla y sonido")
         SwitchRow("📱 Celular acostado", "Dial más grande. Durante la partida, gira el celular hacia la izquierda.", game.landscape, "acostado") {
             game.landscape = it
         }
-        SectionTitle("Cartas y sonido")
         SwitchRow("🔊 Sonidos", "", game.sound, "sound") { game.sound = it }
-        SwitchRow("🌶️ Cartas picantes", "Coqueteo, rumba, tusas y red flags. Para grupos de adultos.", o.spicy, "spicy") {
-            game.options = o.copy(spicy = it)
+    }
+}
+
+@Composable
+fun MyCardsScreen(game: Game) {
+    var left by remember { mutableStateOf("") }
+    var right by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+    Page(bottom = { BigButton("Listo", "mis-cartas-listo") { game.screen = Screen.Setup } }) {
+        Text("Mis cartas", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Muted("Inventen cartas con los chistes de su parche: dos extremos opuestos. Salen mezcladas con las demás si el paquete ⭐ Mis cartas está activado.")
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(left, { left = it.take(40); msg = "" }, label = { Text("Extremo izquierdo (ej. Plan de Pipe)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("mia-izq"))
+        OutlinedTextField(right, { right = it.take(40); msg = "" }, label = { Text("Extremo derecho (ej. Plan de Sara)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("mia-der"))
+        Spacer(Modifier.height(8.dp))
+        BigButton("Agregar carta", "mia-agregar", enabled = left.isNotBlank() && right.isNotBlank(), color = Teal) {
+            if (game.addMyCard(left, right)) { left = ""; right = ""; msg = "✅ Carta agregada" } else msg = "Esa carta ya existe."
+        }
+        if (msg.isNotEmpty()) Muted(msg, Modifier.padding(top = 6.dp))
+        SectionTitle("Sus cartas · ${game.myCards.size}")
+        if (game.myCards.isEmpty()) Muted("Todavía no hay ninguna.")
+        game.myCards.reversed().forEach { c ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface)
+                    .padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("${c.left}  ↔  ${c.right}", Modifier.weight(1f), fontSize = 15.sp)
+                TextButton(onClick = { game.removeMyCard(c) }) { Text("✕", color = Coral, fontSize = 18.sp) }
+            }
         }
     }
 }
@@ -532,9 +697,10 @@ fun SetupScreen(game: Game) {
 fun HandoffScreen(game: Game) {
     val m = game.match ?: return
     game.tick
-    Page(bottom = { BigButton("Soy el psíquico: ver la carta", "ver-carta") { game.toPsychic() } }) {
+    val who = m.psychic
+    Page(bottom = { BigButton(if (who != null) "Soy $who: ver la carta" else "Soy el psíquico: ver la carta", "ver-carta") { game.toPsychic() } }) {
         Scoreboard(game)
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(28.dp))
         if (m.teamMode) {
             if (m.catchUp) {
                 Text("¡Remontada!", color = Sun, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -543,12 +709,19 @@ fun HandoffScreen(game: Game) {
             }
             Text("Turno de", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(game.teamName(m.team), fontSize = 40.sp, fontWeight = FontWeight.Black, color = TeamColors[m.team])
-            Spacer(Modifier.height(16.dp))
-            Text("Escojan a su psíquico de esta ronda y pásenle el celular.", fontSize = 18.sp)
         } else {
             Text("Carta ${m.roundNumber}", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Sun)
-            Spacer(Modifier.height(16.dp))
-            Text("Escojan quién da la pista esta vez (vayan rotando) y pásenle el celular.", fontSize = 18.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        if (who != null) {
+            Text("🔮 Psíquico: $who", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Plum, modifier = Modifier.testTag("psiquico"))
+            Text("Pásenle el celular a $who.", fontSize = 18.sp, modifier = Modifier.padding(top = 4.dp))
+        } else {
+            Text(
+                if (m.teamMode) "Escojan a su psíquico de esta ronda y pásenle el celular."
+                else "Escojan quién da la pista esta vez (vayan rotando) y pásenle el celular.",
+                fontSize = 18.sp,
+            )
         }
         Spacer(Modifier.height(10.dp))
         Muted("Los demás, no miren la pantalla hasta que el psíquico diga su pista.")
@@ -594,20 +767,52 @@ fun DialScreen(
 fun PsychicScreen(game: Game) {
     val m = game.match ?: return
     game.tick
+    var writing by remember { mutableStateOf(false) }
+    val needsClue = m.options.writtenClue && m.clue.isBlank()
     DialScreen(game, m.card, dial = { Dial(needle = null, target = m.target, modifier = it) }, bottom = {
         if (m.rerollsLeft > 0) { GhostButton("Otra carta", "otra-carta") { game.reroll() }; Spacer(Modifier.height(8.dp)) }
-        BigButton("Ya tengo mi pista: esconder", "esconder") { game.toGuess() }
+        if (m.options.writtenClue) {
+            GhostButton(if (m.clue.isBlank()) "✍️ Escribir mi pista" else "✍️ Cambiar mi pista", "escribir-pista") { writing = true }
+            Spacer(Modifier.height(8.dp))
+        }
+        BigButton("Ya tengo mi pista: esconder", "esconder", enabled = !needsClue) { game.toGuess() }
         TextButton(onClick = { game.backToHandoff() }, modifier = Modifier.fillMaxWidth().testTag("no-soy")) {
             Text("No soy el psíquico, volver", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }) {
         Text(
-            if (m.teamMode) "🔮 Psíquico de ${game.teamName(m.team)}" else "🔮 Solo el psíquico",
+            when {
+                m.psychic != null -> "🔮 Solo ${m.psychic}"
+                m.teamMode -> "🔮 Psíquico de ${game.teamName(m.team)}"
+                else -> "🔮 Solo el psíquico"
+            },
             fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (m.teamMode) TeamColors[m.team] else Plum,
         )
         Muted("El objetivo es la franja de colores. Piensa una pista que lo ubique entre los dos extremos.", Modifier.padding(top = 4.dp))
+        ClueLine(m.clue, null)
         Spacer(Modifier.height(10.dp))
-        Muted("Cuando la tengas, esconde el objetivo, pasa el celular y di tu pista en voz alta. Nada de números ni de señalar.")
+        Muted(
+            if (m.options.writtenClue) "Escribe tu pista, esconde el objetivo y pasa el celular. Nada de números."
+            else "Cuando la tengas, esconde el objetivo, pasa el celular y di tu pista en voz alta. Nada de números ni de señalar."
+        )
+    }
+    if (writing) {
+        var text by remember { mutableStateOf(m.clue) }
+        AlertDialog(
+            onDismissRequest = { writing = false },
+            title = { Text("Tu pista") },
+            text = {
+                Column {
+                    if (game.landscape) Muted("Gira el celular para escribir.", Modifier.padding(bottom = 6.dp))
+                    OutlinedTextField(text, { text = it.take(60) }, singleLine = true, placeholder = { Text("Ej. una sopa recién servida") },
+                        modifier = Modifier.fillMaxWidth().testTag("pista-input"))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { game.setClue(text); writing = false }, enabled = text.isNotBlank(), modifier = Modifier.testTag("pista-ok")) { Text("Listo") }
+            },
+            dismissButton = { TextButton(onClick = { writing = false }) { Text("Cancelar") } },
+        )
     }
 }
 
@@ -626,12 +831,20 @@ fun GuessScreen(game: Game) {
             fx?.play(Fx.CERO)
         }
     }
+    fun tickIfNeeded(v: Double) {
+        if (abs(v - lastTick) >= 5.0) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); lastTick = v }
+    }
     DialScreen(game, m.card, dial = { mod ->
-        Dial(needle = game.needle, target = null, modifier = mod) { v ->
-            game.needle = v
-            if (abs(v - lastTick) >= 5.0) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); lastTick = v }
-        }
+        Dial(needle = game.needle, target = null, modifier = mod) { v -> game.needle = v; tickIfNeeded(v) }
     }, bottom = {
+        // Aguja fina: un grado por toque
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = { game.nudge(-1.0); view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) },
+                modifier = Modifier.weight(1f).height(46.dp).testTag("aguja-izq"), shape = RoundedCornerShape(14.dp)) { Text("◀", fontSize = 18.sp) }
+            OutlinedButton(onClick = { game.nudge(1.0); view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) },
+                modifier = Modifier.weight(1f).height(46.dp).testTag("aguja-der"), shape = RoundedCornerShape(14.dp)) { Text("▶", fontSize = 18.sp) }
+        }
+        Spacer(Modifier.height(8.dp))
         BigButton("Bloquear respuesta", "bloquear") { fx?.play(Fx.BLOQUEAR); game.lockGuess() }
     }) {
         Scoreboard(game)
@@ -641,11 +854,12 @@ fun GuessScreen(game: Game) {
             else "Muevan la aguja a donde creen que está el objetivo.",
             fontSize = 17.sp,
         )
+        ClueLine(m.clue, m.psychic)
         if (m.options.guessSeconds > 0) {
             Text(if (left > 0) "⏱ ${left / 60}:${"%02d".format(left % 60)}" else "⏱ ¡Tiempo!", fontSize = 22.sp,
                 fontWeight = FontWeight.Bold, color = if (left <= 10) Coral else Sun, modifier = Modifier.padding(top = 6.dp))
         }
-        Muted("Arrastra o toca la media luna.", Modifier.padding(top = 8.dp))
+        Muted("Arrastra o toca la media luna. ◀ ▶ para afinar.", Modifier.padding(top = 8.dp))
     }
 }
 
@@ -668,6 +882,7 @@ fun SideBetScreen(game: Game) {
         Text(game.teamName(other), fontSize = 26.sp, fontWeight = FontWeight.Black, color = TeamColors[other])
         Text("¿El objetivo quedó a la izquierda o a la derecha de la aguja?", fontSize = 17.sp)
         Muted("Si aciertan, ganan 1 punto.")
+        ClueLine(m.clue, m.psychic)
     }
 }
 
@@ -676,43 +891,50 @@ fun RevealScreen(game: Game) {
     val m = game.match ?: return
     val r = game.lastRound ?: return
     val fx = LocalFx.current
+    val ctx = LocalContext.current
     val anim = remember { Animatable(0f) }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(r) {
-        delay(250)
+        delay(300)
         fx?.play(Fx.REVELAR)
-        anim.animateTo(1f, tween(900))
+        anim.animateTo(1f, tween(1300))
         shown = true
+        revealBuzz(ctx, r.points == 4)
         fx?.play(when (r.points) { 4 -> Fx.DIANA; 0 -> Fx.CERO; else -> Fx.BIEN })
     }
-    DialScreen(game, r.card, dial = { Dial(needle = r.guess, target = r.target, reveal = anim.value, modifier = it) }, bottom = {
-        BigButton(if (m.over) "Ver resultado" else "Siguiente ronda", "siguiente", enabled = shown) { game.next() }
-    }) {
-        Scoreboard(game)
-        Spacer(Modifier.height(12.dp))
-        if (shown) {
-            Text(
-                when (r.points) { 4 -> "🎯 ¡En el centro! 4 puntos"; 3 -> "¡Muy cerca! 3 puntos"; 2 -> "Casi… 2 puntos"; else -> "Fuera del objetivo: 0 puntos" },
-                fontSize = 22.sp, fontWeight = FontWeight.Black, color = if (r.points > 0) Sun else Coral, modifier = Modifier.testTag("resultado"),
-            )
-            if (m.teamMode) {
-                Muted("Para ${game.teamName(r.team)}", Modifier.padding(top = 2.dp))
-                if (r.sideCall != null) {
-                    val other = game.teamName(1 - r.team)
-                    Text(
-                        when (r.sideOk) {
-                            true -> "✅ $other acertó el lado: +1 punto"
-                            false -> "❌ $other no acertó el lado"
-                            null -> "Dieron en el centro: la apuesta de $other no cuenta"
-                        },
-                        fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp),
-                    )
+    Box(Modifier.fillMaxSize()) {
+        DialScreen(game, r.card, dial = { Dial(needle = r.guess, target = r.target, reveal = anim.value, modifier = it) }, bottom = {
+            BigButton(if (m.over) "Ver resultado" else "Siguiente ronda", "siguiente", enabled = shown) { game.next() }
+        }) {
+            Scoreboard(game)
+            Spacer(Modifier.height(12.dp))
+            if (shown) {
+                Text(
+                    when (r.points) { 4 -> "🎯 ¡En el centro! 4 puntos"; 3 -> "¡Muy cerca! 3 puntos"; 2 -> "Casi… 2 puntos"; else -> "Fuera del objetivo: 0 puntos" },
+                    fontSize = 22.sp, fontWeight = FontWeight.Black, color = if (r.points > 0) Sun else Coral, modifier = Modifier.testTag("resultado"),
+                )
+                if (m.teamMode) {
+                    Muted("Para ${game.teamName(r.team)}" + (r.psychic?.let { " · psíquico: $it" } ?: ""), Modifier.padding(top = 2.dp))
+                    if (r.sideCall != null) {
+                        val other = game.teamName(1 - r.team)
+                        Text(
+                            when (r.sideOk) {
+                                true -> "✅ $other acertó el lado: +1 punto"
+                                false -> "❌ $other no acertó el lado"
+                                null -> "Dieron en el centro: la apuesta de $other no cuenta"
+                            },
+                            fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    if (m.catchUp && !m.over) Text("¡Remontada! ${game.teamName(m.team)} juega otra vez.", color = Sun, modifier = Modifier.padding(top = 8.dp))
+                } else {
+                    r.psychic?.let { Muted("Psíquico: $it", Modifier.padding(top = 2.dp)) }
+                    if (r.points == 4) Text("🎁 ¡Carta extra!", color = Sun, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
                 }
-                if (m.catchUp && !m.over) Text("¡Remontada! ${game.teamName(m.team)} juega otra vez.", color = Sun, modifier = Modifier.padding(top = 8.dp))
-            } else if (r.points == 4) {
-                Text("🎁 ¡Carta extra!", color = Sun, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
             }
+            ClueLine(r.clue, r.psychic)
         }
+        if (shown && r.points == 4) Confetti()
     }
 }
 
@@ -721,33 +943,56 @@ fun EndScreen(game: Game) {
     val m = game.match ?: return
     val fx = LocalFx.current
     LaunchedEffect(Unit) { fx?.play(Fx.VICTORIA) }
-    Page(bottom = {
-        BigButton("Jugar otra vez", "otra-vez") { game.playAgain() }
-        Spacer(Modifier.height(10.dp))
-        GhostButton("Inicio", "inicio") { game.quit() }
-    }) {
-        Spacer(Modifier.height(30.dp))
-        if (m.teamMode) {
-            val w = m.winner ?: 0
-            Text("🏆", fontSize = 64.sp)
-            Text("¡Gana ${game.teamName(w)}!", fontSize = 34.sp, fontWeight = FontWeight.Black, color = TeamColors[w])
+    Box(Modifier.fillMaxSize()) {
+        Page(bottom = {
+            BigButton("Jugar otra vez", "otra-vez") { game.playAgain() }
             Spacer(Modifier.height(10.dp))
-            Text("${game.teamName(0)} ${m.scores[0]} – ${m.scores[1]} ${game.teamName(1)}", fontSize = 20.sp)
-        } else {
-            Text("🤝", fontSize = 64.sp)
-            Text("${m.coopScore} puntos", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Sun)
-            Muted("en ${m.history.size} cartas")
-            Spacer(Modifier.height(10.dp))
-            Text(Match.coopRating(m.coopScore, m.history.size), fontSize = 20.sp)
-        }
-        Spacer(Modifier.height(24.dp))
-        SectionTitle("Resumen")
-        m.history.forEachIndexed { i, r ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                Text("${i + 1}. ${r.card.left} ↔ ${r.card.right}", Modifier.weight(1f), fontSize = 15.sp)
-                Text(if (m.teamMode) "${game.teamName(r.team).take(10)}: ${r.points}" else "${r.points}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            GhostButton("Inicio", "inicio") { game.quit() }
+        }) {
+            Spacer(Modifier.height(20.dp))
+            if (m.teamMode) {
+                val w = m.winner ?: 0
+                Text("🏆", fontSize = 64.sp)
+                Text("¡Gana ${game.teamName(w)}!", fontSize = 34.sp, fontWeight = FontWeight.Black, color = TeamColors[w])
+                Spacer(Modifier.height(10.dp))
+                Text("${game.teamName(0)} ${m.scores[0]} – ${m.scores[1]} ${game.teamName(1)}", fontSize = 20.sp)
+            } else {
+                Text("🤝", fontSize = 64.sp)
+                Text("${m.coopScore} puntos", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Sun)
+                Muted("en ${m.history.size} cartas")
+                Spacer(Modifier.height(10.dp))
+                Text(Match.coopRating(m.coopScore, m.history.size), fontSize = 20.sp)
+            }
+            val stats = m.psychicStats()
+            if (stats.isNotEmpty()) {
+                SectionTitle("Psíquicos")
+                stats.forEachIndexed { i, s ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                        Text((if (i == 0) "🥇 " else "") + s.name, Modifier.weight(1f), fontSize = 16.sp, fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal)
+                        Text("${s.points} pts en ${s.rounds} · prom. ${"%.1f".format(s.average).replace('.', ',')}", fontSize = 15.sp)
+                    }
+                }
+            }
+            m.bestRound()?.let { b ->
+                SectionTitle("La más precisa")
+                Text("${b.card.left} ↔ ${b.card.right}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Muted(
+                    "A ${"%.1f".format(b.distance).replace('.', ',')}° del centro" +
+                        (b.psychic?.let { " · psíquico: $it" } ?: "") + (if (b.clue.isNotBlank()) " · “${b.clue}”" else "")
+                )
+            }
+            SectionTitle("Resumen")
+            m.history.forEachIndexed { i, r ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Row {
+                        Text("${i + 1}. ${r.card.left} ↔ ${r.card.right}", Modifier.weight(1f), fontSize = 15.sp)
+                        Text(if (m.teamMode) "${game.teamName(r.team).take(10)}: ${r.points}" else "${r.points}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (r.clue.isNotBlank()) Muted("“${r.clue}”" + (r.psychic?.let { " — $it" } ?: ""))
+                }
             }
         }
+        if (m.teamMode || m.coopScore >= m.history.size * 2) Confetti()
     }
 }
 

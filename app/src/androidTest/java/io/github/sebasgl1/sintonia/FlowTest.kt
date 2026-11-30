@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -101,6 +103,58 @@ class FlowTest {
                 assertTrue(!has("otra-carta"))
                 tap("esconder")
                 rule.waitUntil(5000) { has("bloquear") }
+            } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
+        }
+    }
+
+    private fun type(tag: String, text: String) {
+        rule.waitUntil(5000) { has(tag) }
+        runCatching { rule.onNodeWithTag(tag).performScrollTo() }
+        rule.onNodeWithTag(tag).performTextInput(text)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun jugadoresYPistaEscrita() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            try {
+                tap("play")
+                type("players-0-input", "Ana"); tap("players-0-add")
+                type("players-1-input", "Beto"); tap("players-1-add")
+                tap("pista-escrita")
+                tap("start")
+                rule.waitUntil(5000) { has("psiquico") }
+                assertTrue(rule.onAllNodes(hasText("Ana", substring = true)).fetchSemanticsNodes().isNotEmpty())
+                tap("ver-carta")
+                tap("escribir-pista")
+                type("pista-input", "una sopa recién servida")
+                tap("pista-ok")
+                tap("esconder")
+                rule.waitUntil(5000) { has("pista") }
+                tap("aguja-der"); tap("aguja-der")
+                tap("bloquear")
+                tap("izquierda")
+                rule.waitUntil(8000) { has("resultado") }
+                tap("siguiente")
+                rule.waitUntil(5000) { rule.onAllNodes(hasText("Beto", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
+        }
+    }
+
+    @Test
+    fun misCartasSalenEnLaPartida() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            try {
+                tap("play")
+                tap("mis-cartas")
+                type("mia-izq", "Plan de Pipe")
+                type("mia-der", "Plan de Sara")
+                tap("mia-agregar")
+                tap("mis-cartas-listo")
+                listOf("clasicas", "parche", "comida", "entretenimiento", "vida").forEach { tap("pack-$it") }
+                tap("start")
+                tap("ver-carta")
+                rule.waitUntil(5000) { rule.onAllNodes(hasText("Plan de Pipe", substring = true)).fetchSemanticsNodes().isNotEmpty() }
             } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
         }
     }

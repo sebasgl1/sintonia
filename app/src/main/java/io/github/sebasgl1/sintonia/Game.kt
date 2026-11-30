@@ -12,6 +12,8 @@ sealed interface Screen {
     data object Home : Screen
     data object HowTo : Screen
     data object Setup : Screen
+    /** Cartas que inventa el grupo. */
+    data object MyCards : Screen
     /** Pasen el celular al psíquico del equipo que juega. */
     data object Handoff : Screen
     /** Solo el psíquico: ve la carta y el objetivo. */
@@ -42,21 +44,33 @@ class Game(private val ctx: Context) {
     var needle by mutableStateOf(90.0)
     var lastRound by mutableStateOf<Round?>(null)
         private set
+    /** Cartas que inventó el grupo. */
+    var myCards by mutableStateOf<List<Card>>(emptyList())
+        private set
 
-    val inGame get() = match != null && screen != Screen.Home && screen != Screen.HowTo && screen != Screen.Setup
+    val inGame get() = match != null && screen != Screen.Home && screen != Screen.HowTo && screen != Screen.Setup && screen != Screen.MyCards
 
     init {
         loadConfig()
+        loadMyCards()
         loadState()
     }
 
     private fun changed() { tick++ }
 
+    /** Todas las cartas que puede usar la partida: las de la app y las del grupo. */
+    private fun allCards() = Cartas.todas + myCards
+
+    /** Cuántas cartas hay con los paquetes escogidos. */
+    fun availableCards(o: Options = options) = allCards().count { it.pack in o.packs }
+
+    fun packCount(id: String) = if (id == Cartas.MIAS) myCards.size else Cartas.count(id)
+
     // ---------- flujo ----------
 
     fun start() {
         saveConfig()
-        match = Match(options, Cartas.todas)
+        match = Match(options, allCards(), recentKeys())
         lastRound = null
         needle = 90.0
         screen = Screen.Handoff
@@ -70,7 +84,11 @@ class Game(private val ctx: Context) {
 
     fun reroll() { if (match?.reroll() == true) changed() }
 
+    fun setClue(c: String) { match?.setClue(c); changed() }
+
     fun toGuess() { needle = 90.0; screen = Screen.Guess }
+
+    fun nudge(delta: Double) { needle = (needle + delta).coerceIn(Scoring.MIN, Scoring.MAX) }
 
     fun lockGuess() {
         val m = match ?: return
@@ -80,7 +98,9 @@ class Game(private val ctx: Context) {
 
     fun finish(side: Side?) {
         val m = match ?: return
-        lastRound = m.finishRound(side)
+        val r = m.finishRound(side)
+        lastRound = r
+        rememberCard(r.card)
         screen = Screen.Reveal
         changed()
         saveState()
@@ -106,39 +126,89 @@ class Game(private val ctx: Context) {
 
     fun teamName(i: Int) = (match?.options ?: options).teams.getOrNull(i)?.ifBlank { "Equipo ${i + 1}" } ?: "Equipo ${i + 1}"
 
+    // ---------- cartas del grupo ----------
+
+    fun addMyCard(left: String, right: String): Boolean {
+        val l = left.trim().take(40); val r = right.trim().take(40)
+        if (l.isEmpty() || r.isEmpty()) return false
+        val c = Card(l, r, Cartas.MIAS)
+        if (myCards.any { it.key.equals(c.key, ignoreCase = true) }) return false
+        myCards = myCards + c
+        saveMyCards()
+        return true
+    }
+
+    fun removeMyCard(c: Card) { myCards = myCards - c; saveMyCards() }
+
+    private fun saveMyCards() {
+        val a = JSONArray(); myCards.forEach { a.put(JSONObject().put("l", it.left).put("r", it.right)) }
+        prefs.edit().putString("mias", a.toString()).apply()
+    }
+
+    private fun loadMyCards() {
+        val raw = prefs.getString("mias", null) ?: return
+        myCards = runCatching {
+            val a = JSONArray(raw)
+            (0 until a.length()).map { a.getJSONObject(it).let { o -> Card(o.getString("l"), o.getString("r"), Cartas.MIAS) } }
+        }.getOrDefault(emptyList())
+    }
+
+    // ---------- cartas recientes (para no repetir entre partidas) ----------
+
+    private fun recentMap(): MutableMap<String, Long> = runCatching {
+        val o = JSONObject(prefs.getString("recientes", "{}")!!)
+        val now = System.currentTimeMillis()
+        o.keys().asSequence().associateWith { o.getLong(it) }.filterValues { now - it < RECENT_MS }.toMutableMap()
+    }.getOrDefault(mutableMapOf())
+
+    private fun recentKeys(): Set<String> = recentMap().keys
+
+    private fun rememberCard(c: Card) {
+        val m = recentMap(); m[c.key] = System.currentTimeMillis()
+        val o = JSONObject(); m.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("recientes", o.toString()).apply()
+    }
+
     // ---------- guardar ----------
+
+    private fun optionsJson(o: Options) = JSONObject()
+        .put("mode", o.mode.name).put("t0", o.teams[0]).put("t1", o.teams[1])
+        .put("goal", o.goal).put("coop", o.coopRounds).put("lr", o.leftRight)
+        .put("packs", JSONArray(o.packs.toList())).put("secs", o.guessSeconds)
+        .put("p0", JSONArray(o.players.getOrElse(0) { emptyList() })).put("p1", JSONArray(o.players.getOrElse(1) { emptyList() }))
+        .put("clue", o.writtenClue)
+
+    private fun strings(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }
+
+    private fun optionsOf(j: JSONObject) = Options(
+        mode = runCatching { Mode.valueOf(j.getString("mode")) }.getOrDefault(Mode.EQUIPOS),
+        teams = listOf(j.optString("t0", "Equipo 1"), j.optString("t1", "Equipo 2")),
+        goal = j.optInt("goal", 10),
+        coopRounds = j.optInt("coop", 7),
+        leftRight = j.optBoolean("lr", true),
+        packs = j.optJSONArray("packs")?.let { strings(it).toSet() } ?: Cartas.defaultPacks,
+        guessSeconds = j.optInt("secs", 0),
+        players = listOf(strings(j.optJSONArray("p0")), strings(j.optJSONArray("p1"))),
+        writtenClue = j.optBoolean("clue", false),
+    )
 
     fun saveConfig() {
         prefs.edit()
-            .putString("mode", options.mode.name)
-            .putString("team0", options.teams[0])
-            .putString("team1", options.teams[1])
-            .putInt("goal", options.goal)
-            .putInt("coopRounds", options.coopRounds)
-            .putBoolean("leftRight", options.leftRight)
-            .putBoolean("spicy", options.spicy)
-            .putInt("guessSeconds", options.guessSeconds)
+            .putString("options", optionsJson(options).toString())
             .putBoolean("sound", sound)
             .putBoolean("acostado", landscape)
             .apply()
     }
 
     private fun loadConfig() {
-        options = Options(
-            mode = runCatching { Mode.valueOf(prefs.getString("mode", "EQUIPOS")!!) }.getOrDefault(Mode.EQUIPOS),
-            teams = listOf(prefs.getString("team0", "Equipo 1")!!, prefs.getString("team1", "Equipo 2")!!),
-            goal = prefs.getInt("goal", 10),
-            coopRounds = prefs.getInt("coopRounds", 7),
-            leftRight = prefs.getBoolean("leftRight", true),
-            spicy = prefs.getBoolean("spicy", false),
-            guessSeconds = prefs.getInt("guessSeconds", 0),
-        )
+        options = prefs.getString("options", null)?.let { raw -> runCatching { optionsOf(JSONObject(raw)) }.getOrNull() }
+            ?: Options(packs = Cartas.defaultPacks)
         sound = prefs.getBoolean("sound", true)
         landscape = prefs.getBoolean("acostado", true)
     }
 
-    private fun cardJson(c: Card) = JSONObject().put("l", c.left).put("r", c.right).put("s", c.spicy)
-    private fun cardOf(o: JSONObject) = Card(o.getString("l"), o.getString("r"), o.optBoolean("s"))
+    private fun cardJson(c: Card) = JSONObject().put("l", c.left).put("r", c.right).put("p", c.pack)
+    private fun cardOf(o: JSONObject) = Card(o.getString("l"), o.getString("r"), o.optString("p", "clasicas"))
 
     /** Guarda la partida por si Android cierra la app en segundo plano. */
     fun saveState() {
@@ -147,15 +217,15 @@ class Game(private val ctx: Context) {
         m.history.forEach { r ->
             hist.put(JSONObject().put("team", r.team).put("card", cardJson(r.card)).put("target", r.target)
                 .put("guess", r.guess).put("points", r.points).put("side", r.sideCall?.name ?: "")
-                .put("sideOk", r.sideOk?.toString() ?: ""))
+                .put("sideOk", r.sideOk?.toString() ?: "").put("psychic", r.psychic ?: "").put("clue", r.clue))
         }
+        val turns = m.psychicTurnsSnapshot
         val o = JSONObject()
             .put("team", m.team).put("card", cardJson(m.card)).put("target", m.target)
             .put("rerolls", m.rerollsLeft).put("bonus", m.bonusRounds).put("catchUp", m.catchUp)
             .put("s0", m.scores[0]).put("s1", m.scores[1]).put("history", hist)
-            .put("opts", JSONObject().put("mode", m.options.mode.name).put("t0", m.options.teams[0]).put("t1", m.options.teams[1])
-                .put("goal", m.options.goal).put("coop", m.options.coopRounds).put("lr", m.options.leftRight)
-                .put("spicy", m.options.spicy).put("secs", m.options.guessSeconds))
+            .put("turn0", turns[0]).put("turn1", turns[1]).put("clue", m.clue)
+            .put("opts", optionsJson(m.options))
             .put("screen", when (screen) { Screen.Reveal -> "reveal"; Screen.End -> "end"; else -> "handoff" })
         prefs.edit().putString("state", o.toString()).apply()
     }
@@ -164,26 +234,25 @@ class Game(private val ctx: Context) {
         val raw = prefs.getString("state", null) ?: return
         runCatching {
             val o = JSONObject(raw)
-            val opts = o.optJSONObject("opts")?.let { j ->
-                Options(Mode.valueOf(j.getString("mode")), listOf(j.getString("t0"), j.getString("t1")), j.getInt("goal"),
-                    j.getInt("coop"), j.getBoolean("lr"), j.getBoolean("spicy"), j.getInt("secs"))
-            } ?: options
-            val m = Match(opts, Cartas.todas)
+            val opts = o.optJSONObject("opts")?.let { optionsOf(it) } ?: options
+            val m = Match(opts, allCards(), recentKeys())
             val h = o.getJSONArray("history")
             val hist = (0 until h.length()).map { i ->
                 val r = h.getJSONObject(i)
                 Round(r.getInt("team"), cardOf(r.getJSONObject("card")), r.getDouble("target"), r.getDouble("guess"),
                     r.getInt("points"), r.getString("side").takeIf { it.isNotEmpty() }?.let { Side.valueOf(it) },
-                    r.getString("sideOk").takeIf { it.isNotEmpty() }?.toBoolean())
+                    r.getString("sideOk").takeIf { it.isNotEmpty() }?.toBoolean(),
+                    r.optString("psychic", "").takeIf { it.isNotEmpty() }, r.optString("clue", ""))
             }
             m.restore(o.getInt("team"), cardOf(o.getJSONObject("card")), o.getDouble("target"), o.getInt("rerolls"),
-                o.getInt("bonus"), o.getBoolean("catchUp"), intArrayOf(o.getInt("s0"), o.getInt("s1")), hist)
+                o.getInt("bonus"), o.getBoolean("catchUp"), intArrayOf(o.getInt("s0"), o.getInt("s1")), hist,
+                intArrayOf(o.optInt("turn0", 0), o.optInt("turn1", 0)), o.optString("clue", ""))
             match = m
             lastRound = hist.lastOrNull()
         }.onFailure { prefs.edit().remove("state").apply() }
     }
 
-    /** Si había una partida guardada, se puede seguir desde el inicio. */
+    /** Si había una partida sin terminar, se puede seguir desde el inicio. */
     val canResume get() = match?.over == false
 
     fun resume() {
@@ -196,5 +265,10 @@ class Game(private val ctx: Context) {
             else -> Screen.Handoff
         }
         changed()
+    }
+
+    companion object {
+        /** Las cartas que salieron en los últimos 3 días van al final del mazo. */
+        const val RECENT_MS = 3L * 24 * 60 * 60 * 1000
     }
 }
