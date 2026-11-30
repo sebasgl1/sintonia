@@ -96,7 +96,7 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             try {
                 tap("play")
-                tap("spicy")
+                tap("pack-picante")
                 tap("start")
                 tap("ver-carta")
                 tap("otra-carta")
