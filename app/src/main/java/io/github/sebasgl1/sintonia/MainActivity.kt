@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -192,17 +193,27 @@ fun App(game: Game, fx: SoundFx) {
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).testTag("sound-toggle"),
                 ) { Text(if (game.sound) "🔊" else "🔇", fontSize = 20.sp) }
             }
+            if (askQuit) QuitOverlay(game.landscape && game.inGame, onStay = { askQuit = false }, onQuit = { askQuit = false; game.quit() })
         }
     }
 
-    if (askQuit) {
-        AlertDialog(
-            onDismissRequest = { askQuit = false },
-            title = { Text("¿Salir de la partida?") },
-            text = { Text("Se pierde la partida en curso.") },
-            confirmButton = { TextButton(onClick = { askQuit = false; game.quit() }) { Text("Salir") } },
-            dismissButton = { TextButton(onClick = { askQuit = false }) { Text("Seguir jugando") } },
-        )
+}
+
+/** Confirmación para salir, dibujada dentro de la pantalla (así sale girada si el celular está acostado). */
+@Composable
+fun QuitOverlay(lying: Boolean, onStay: () -> Unit, onQuit: () -> Unit) {
+    Box(Modifier.fillMaxSize().then(if (lying) Modifier.lyingDown() else Modifier)) {
+        Box(Modifier.fillMaxSize().background(Color(0xCC000000)).clickable(onClick = onStay), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.padding(24.dp).widthIn(max = 380.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
+                    .clickable(enabled = false) {}.padding(22.dp),
+            ) {
+                Text("¿Salir de la partida?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Muted("Se pierde la partida en curso.", Modifier.padding(top = 6.dp, bottom = 16.dp))
+                BigButton("Seguir jugando", "seguir") { onStay() }
+                TextButton(onClick = onQuit, modifier = Modifier.fillMaxWidth().testTag("salir")) { Text("Salir", color = Coral) }
+            }
+        }
     }
 }
 
