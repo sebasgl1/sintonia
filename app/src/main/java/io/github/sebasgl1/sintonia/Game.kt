@@ -47,12 +47,19 @@ class Game(private val ctx: Context) {
     /** Cartas que inventó el grupo. */
     var myCards by mutableStateOf<List<Card>>(emptyList())
         private set
+    /** Elementos que agregó el grupo para el modo opinión (tema, nombre). */
+    var myItems by mutableStateOf<List<Pair<String, String>>>(emptyList())
+        private set
+    /** Modo opinión: dónde está ubicando el psíquico lo que escogió (null = todavía no lo ubica). */
+    var placed by mutableStateOf<Double?>(null)
+        private set
 
     val inGame get() = match != null && screen != Screen.Home && screen != Screen.HowTo && screen != Screen.Setup && screen != Screen.MyCards
 
     init {
         loadConfig()
         loadMyCards()
+        loadMyItems()
         loadState()
     }
 
@@ -66,12 +73,25 @@ class Game(private val ctx: Context) {
 
     fun packCount(id: String) = if (id == Cartas.MIAS) myCards.size else Cartas.count(id)
 
+    /** Temas del modo opinión con los elementos del grupo; el parche lleva los nombres de los jugadores. */
+    fun allTemas(o: Options = options): List<Tema> = Temas.all.map { t ->
+        val mine = myItems.filter { it.first == t.id }.map { it.second }
+        val extra = if (t.id == Temas.PARCHE) o.players.flatten() + mine else mine
+        if (extra.isEmpty()) t else t.copy(items = (t.items + extra).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() })
+    }
+
+    fun temaCount(id: String, o: Options = options) = allTemas(o).firstOrNull { it.id == id }?.items?.size ?: 0
+
+    /** Cuántos elementos hay con los temas escogidos. */
+    fun availableItems(o: Options = options) = allTemas(o).filter { it.id in o.temas }.sumOf { it.items.size }
+
     // ---------- flujo ----------
 
     fun start() {
         saveConfig()
-        match = Match(options, allCards(), recentKeys())
+        match = Match(options, allCards(), recentKeys(), temas = allTemas(options))
         lastRound = null
+        placed = null
         needle = 90.0
         screen = Screen.Handoff
         changed()
@@ -80,13 +100,29 @@ class Game(private val ctx: Context) {
     fun toPsychic() { screen = Screen.Psychic }
 
     /** El que miró no era el psíquico: se cambia el objetivo para que no valga lo que vio. */
-    fun backToHandoff() { match?.newTarget(); changed(); screen = Screen.Handoff }
+    fun backToHandoff() { match?.newTarget(); placed = null; changed(); screen = Screen.Handoff }
 
-    fun reroll() { if (match?.reroll() == true) changed() }
+    fun reroll() { if (match?.reroll() == true) { if (match?.opinion == true) placed = null; changed() } }
 
     fun setClue(c: String) { match?.setClue(c); changed() }
 
-    fun toGuess() { needle = 90.0; screen = Screen.Guess }
+    /** Modo opinión: el psíquico escoge una opción (o escribe la suya). */
+    fun pick(item: String) { match?.setClue(item); changed() }
+
+    /** Modo opinión: el psíquico mueve el objetivo. */
+    fun place(v: Double) { placed = v.coerceIn(Scoring.MIN, Scoring.MAX) }
+
+    /** ¿Ya puede esconder? En modo opinión debe escoger algo y ubicarlo. */
+    val readyToHide: Boolean get() {
+        val m = match ?: return false
+        return if (m.opinion) m.clue.isNotBlank() && placed != null else !(m.options.writtenClue && m.clue.isBlank())
+    }
+
+    fun toGuess() {
+        val m = match ?: return
+        if (m.opinion) { val p = placed ?: return; m.placeTarget(p); changed() }
+        needle = 90.0; screen = Screen.Guess
+    }
 
     fun nudge(delta: Double) { needle = (needle + delta).coerceIn(Scoring.MIN, Scoring.MAX) }
 
@@ -100,7 +136,7 @@ class Game(private val ctx: Context) {
         val m = match ?: return
         val r = m.finishRound(side)
         lastRound = r
-        rememberCard(r.card)
+        if (m.opinion) rememberKey(Match.itemKey(r.card.pack, r.clue)) else rememberCard(r.card)
         screen = Screen.Reveal
         changed()
         saveState()
@@ -110,6 +146,7 @@ class Game(private val ctx: Context) {
         val m = match ?: return
         if (m.over) { screen = Screen.End; saveState(); return }
         m.nextRound()
+        placed = null
         screen = Screen.Handoff
         changed()
         saveState()
@@ -140,6 +177,30 @@ class Game(private val ctx: Context) {
 
     fun removeMyCard(c: Card) { myCards = myCards - c; saveMyCards() }
 
+    fun addMyItem(tema: String, name: String): Boolean {
+        val n = name.trim().take(40)
+        if (n.isEmpty() || Temas.byId(tema) == null) return false
+        if (allTemas().firstOrNull { it.id == tema }?.items?.any { it.equals(n, ignoreCase = true) } == true) return false
+        myItems = myItems + (tema to n)
+        saveMyItems()
+        return true
+    }
+
+    fun removeMyItem(item: Pair<String, String>) { myItems = myItems - item; saveMyItems() }
+
+    private fun saveMyItems() {
+        val a = JSONArray(); myItems.forEach { a.put(JSONObject().put("t", it.first).put("n", it.second)) }
+        prefs.edit().putString("mios_opinion", a.toString()).apply()
+    }
+
+    private fun loadMyItems() {
+        val raw = prefs.getString("mios_opinion", null) ?: return
+        myItems = runCatching {
+            val a = JSONArray(raw)
+            (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("t") to o.getString("n") } }
+        }.getOrDefault(emptyList())
+    }
+
     private fun saveMyCards() {
         val a = JSONArray(); myCards.forEach { a.put(JSONObject().put("l", it.left).put("r", it.right)) }
         prefs.edit().putString("mias", a.toString()).apply()
@@ -163,8 +224,10 @@ class Game(private val ctx: Context) {
 
     private fun recentKeys(): Set<String> = recentMap().keys
 
-    private fun rememberCard(c: Card) {
-        val m = recentMap(); m[c.key] = System.currentTimeMillis()
+    private fun rememberCard(c: Card) = rememberKey(c.key)
+
+    private fun rememberKey(key: String) {
+        val m = recentMap(); m[key] = System.currentTimeMillis()
         val o = JSONObject(); m.forEach { (k, v) -> o.put(k, v) }
         prefs.edit().putString("recientes", o.toString()).apply()
     }
@@ -176,7 +239,7 @@ class Game(private val ctx: Context) {
         .put("goal", o.goal).put("coop", o.coopRounds).put("lr", o.leftRight)
         .put("packs", JSONArray(o.packs.toList())).put("secs", o.guessSeconds)
         .put("p0", JSONArray(o.players.getOrElse(0) { emptyList() })).put("p1", JSONArray(o.players.getOrElse(1) { emptyList() }))
-        .put("clue", o.writtenClue)
+        .put("clue", o.writtenClue).put("style", o.style.name).put("temas", JSONArray(o.temas.toList()))
 
     private fun strings(a: JSONArray?) = if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }
 
@@ -190,6 +253,8 @@ class Game(private val ctx: Context) {
         guessSeconds = j.optInt("secs", 0),
         players = listOf(strings(j.optJSONArray("p0")), strings(j.optJSONArray("p1"))),
         writtenClue = j.optBoolean("clue", false),
+        style = runCatching { Style.valueOf(j.getString("style")) }.getOrDefault(Style.PISTA),
+        temas = j.optJSONArray("temas")?.let { strings(it).toSet() } ?: Temas.defaultIds,
     )
 
     fun saveConfig() {
@@ -231,6 +296,7 @@ class Game(private val ctx: Context) {
             .put("rerolls", m.rerollsLeft).put("bonus", m.bonusRounds).put("catchUp", m.catchUp)
             .put("s0", m.scores[0]).put("s1", m.scores[1]).put("history", hist)
             .put("turn0", turns[0]).put("turn1", turns[1]).put("clue", m.clue)
+            .put("choices", JSONArray(m.choices))
             .put("opts", optionsJson(m.options))
             .put("screen", when (screen) { Screen.Reveal -> "reveal"; Screen.End -> "end"; else -> "handoff" })
         prefs.edit().putString("state", o.toString()).apply()
@@ -241,7 +307,7 @@ class Game(private val ctx: Context) {
         runCatching {
             val o = JSONObject(raw)
             val opts = o.optJSONObject("opts")?.let { optionsOf(it) } ?: options
-            val m = Match(opts, allCards(), recentKeys())
+            val m = Match(opts, allCards(), recentKeys(), temas = allTemas(opts))
             val h = o.getJSONArray("history")
             val hist = (0 until h.length()).map { i ->
                 val r = h.getJSONObject(i)
@@ -252,7 +318,8 @@ class Game(private val ctx: Context) {
             }
             m.restore(o.getInt("team"), cardOf(o.getJSONObject("card")), o.getDouble("target"), o.getInt("rerolls"),
                 o.getInt("bonus"), o.getBoolean("catchUp"), intArrayOf(o.getInt("s0"), o.getInt("s1")), hist,
-                intArrayOf(o.optInt("turn0", 0), o.optInt("turn1", 0)), o.optString("clue", ""))
+                intArrayOf(o.optInt("turn0", 0), o.optInt("turn1", 0)), o.optString("clue", ""),
+                strings(o.optJSONArray("choices")))
             match = m
             lastRound = hist.lastOrNull()
         }.onFailure { prefs.edit().remove("state").apply() }

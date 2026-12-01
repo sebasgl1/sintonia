@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -158,6 +159,74 @@ class FlowTest {
                 tap("start")
                 tap("ver-carta")
                 rule.waitUntil(5000) { rule.onAllNodes(hasText("Plan de Pipe", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
+        }
+    }
+
+    private fun seen(t: String) = rule.onAllNodes(hasText(t, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
+    /** El psíquico toca el dial para ubicar lo que escogió y esconde. */
+    private fun placeAndHide() {
+        rule.onNodeWithTag("dial").performTouchInput { click(center) }
+        rule.waitForIdle()
+        var tries = 0
+        while (!has("bloquear") && tries++ < 4) { tap("esconder"); runCatching { rule.waitUntil(1500) { has("bloquear") } } }
+        rule.waitUntil(5000) { has("bloquear") && has("pista") }
+    }
+
+    @Test
+    fun modoOpinion() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            try {
+                tap("play")
+                tap("estilo-opinion")
+                assertTrue("la pista escrita no aplica", !has("pista-escrita"))
+                tap("start")
+                tap("ver-carta")
+                rule.waitUntil(5000) { has("opcion-0") && has("tema") }
+                rule.onNodeWithTag("esconder").assertIsNotEnabled()   // primero escoger y ubicar
+                tap("opcion-0")
+                placeAndHide()
+                tap("aguja-der")
+                tap("bloquear")
+                tap("izquierda")
+                rule.waitUntil(8000) { has("resultado") }
+                tap("siguiente")
+                // Segunda ronda: el psíquico escribe su propia opción
+                tap("ver-carta")
+                tap("opcion-otro")
+                type("opcion-input", "La finca de Sara")
+                tap("opcion-ok")
+                rule.waitUntil(5000) { !has("opcion-input") }
+                placeAndHide()
+                assertTrue(seen("La finca de Sara"))
+            } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
+        }
+    }
+
+    @Test
+    fun opinionElParcheConMisElementos() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            try {
+                tap("play")
+                tap("estilo-opinion")
+                tap("mode-juntos")
+                tap("acostado")                    // celular derecho
+                tap("mis-cartas")
+                tap("mio-tema-parche")
+                type("mio-input", "La tía Gloria")
+                tap("mio-agregar")
+                rule.waitUntil(5000) { seen("Agregado") }
+                tap("mis-cartas-listo")
+                Temas.all.filter { it.id != Temas.PARCHE }.forEach { tap("tema-${it.id}") }
+                tap("start")
+                tap("ver-carta")
+                rule.waitUntil(5000) { has("opcion-0") }
+                assertTrue(seen("La tía Gloria"))
+                tap("opcion-0")
+                placeAndHide()
+                tap("bloquear")
+                rule.waitUntil(8000) { has("resultado") }
             } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
         }
     }

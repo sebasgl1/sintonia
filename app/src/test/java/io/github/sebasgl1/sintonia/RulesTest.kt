@@ -146,4 +146,108 @@ class RulesTest {
         assertEquals(r, m.bestRound())
         assertEquals("Ana", m.psychicStats().first().name)
     }
+
+    // ---------- Modo opinión ----------
+
+    private fun opinion(vararg temas: String, players: List<List<String>> = listOf(emptyList(), emptyList())) =
+        Options(style = Style.OPINION, temas = temas.toSet(), players = players)
+
+    @Test
+    fun opinionDaTresOpcionesDelMismoTema() {
+        val m = Match(opinion("peliculas", "comida"), Cartas.todas, seed = 5)
+        repeat(30) {
+            val t = Temas.byId(m.card.pack)!!
+            assertTrue(m.card.pack in setOf("peliculas", "comida"))
+            assertTrue((m.card.left to m.card.right) in t.spectra)
+            assertEquals(Match.CHOICES, m.choices.size)
+            assertEquals(m.choices.size, m.choices.toSet().size)
+            assertTrue(m.choices.all { it in t.items })
+            m.lockGuess(90.0); m.finishRound(Side.IZQUIERDA); m.nextRound()
+        }
+    }
+
+    @Test
+    fun opinionElPsiquicoUbicaElObjetivo() {
+        val m = Match(opinion("lugares"), Cartas.todas, seed = 2)
+        assertEquals(Match.CENTER, m.target, 0.0)
+        m.setClue(m.choices[1])
+        m.placeTarget(150.0)
+        m.lockGuess(147.0)
+        val r = m.finishRound(null)
+        assertEquals(4, r.points)
+        assertEquals(m.history.last().clue, r.clue)
+        m.nextRound()
+        assertEquals(Match.CENTER, m.target, 0.0)
+        assertEquals("", m.clue)
+        m.placeTarget(500.0); assertEquals(180.0, m.target, 0.0)
+    }
+
+    @Test
+    fun opinionOtraCartaCambiaOpcionesYBorraLaEscogida() {
+        val m = Match(opinion("cosas", "situaciones"), Cartas.todas, seed = 8)
+        val antes = m.choices
+        m.setClue(antes[0])
+        assertTrue(m.reroll())
+        assertEquals("", m.clue)
+        assertTrue(m.choices != antes)
+        assertFalse(m.reroll())
+    }
+
+    @Test
+    fun opinionElementosRecientesQuedanDeUltimos() {
+        val t = Temas.byId("comida")!!
+        val recent = t.items.drop(3).map { Match.itemKey("comida", it) }.toSet()
+        repeat(5) { s ->
+            val m = Match(opinion("comida"), Cartas.todas, recent, seed = s.toLong())
+            assertEquals(t.items.take(3).toSet(), m.choices.toSet())
+        }
+    }
+
+    @Test
+    fun opinionNoRepiteTemaSeguido() {
+        val m = Match(opinion("peliculas", "comida", "musica"), Cartas.todas, seed = 11)
+        var prev = m.card.pack
+        repeat(40) { m.lockGuess(90.0); m.finishRound(Side.DERECHA); m.nextRound(); assertTrue(m.card.pack != prev); prev = m.card.pack }
+    }
+
+    @Test
+    fun opinionParcheConNombresDeJugadores() {
+        val nombres = listOf("Ana", "Beto", "Caro", "Dani")
+        val parche = Temas.byId(Temas.PARCHE)!!
+        // Sin nombres el parche no se puede jugar: salen los otros temas
+        val vacio = Match(opinion(Temas.PARCHE), Cartas.todas, seed = 1)
+        assertTrue(vacio.card.pack != Temas.PARCHE)
+        val conNombres = Temas.all.map { if (it.id == Temas.PARCHE) it.copy(items = nombres) else it }
+        val m = Match(opinion(Temas.PARCHE), Cartas.todas, seed = 1, temas = conNombres)
+        assertEquals(Temas.PARCHE, m.card.pack)
+        assertTrue((m.card.left to m.card.right) in parche.spectra)
+        assertTrue(m.choices.all { it in nombres })
+        // Con solo dos nombres salen dos opciones
+        val dos = Match(opinion(Temas.PARCHE), Cartas.todas, seed = 1, temas = Temas.all.map { if (it.id == Temas.PARCHE) it.copy(items = listOf("Ana", "Beto")) else it })
+        assertEquals(2, dos.choices.size)
+    }
+
+    @Test
+    fun opinionRestaurarConservaOpciones() {
+        val a = Match(opinion("famosos"), Cartas.todas, seed = 4)
+        a.setClue(a.choices[0]); a.placeTarget(30.0); a.lockGuess(40.0); a.finishRound(Side.IZQUIERDA); a.nextRound()
+        val b = Match(opinion("famosos"), Cartas.todas, seed = 99)
+        b.restore(a.team, a.card, a.target, a.rerollsLeft, a.bonusRounds, a.catchUp, a.scores, a.history.toList(),
+            a.psychicTurnsSnapshot, a.clue, a.choices)
+        assertEquals(a.choices, b.choices)
+        assertEquals(a.card, b.card)
+        // Lo que ya se jugó no vuelve a salir pronto
+        repeat(10) { b.lockGuess(90.0); b.finishRound(Side.IZQUIERDA); b.nextRound(); assertFalse(a.history[0].clue in b.choices) }
+    }
+
+    @Test
+    fun temasBienArmados() {
+        Temas.all.forEach { t ->
+            assertTrue("${t.id} sin espectros", t.spectra.size >= 5)
+            if (t.id != Temas.PARCHE) assertTrue("${t.id}: ${t.items.size}", t.items.size >= 40)
+            t.items.forEach { assertTrue("${t.id}: $it", it.length <= 40) }
+            assertEquals(t.id, t.spectra.size, t.spectra.toSet().size)
+        }
+        assertEquals(Temas.all.size, Temas.all.map { it.id }.toSet().size)
+    }
 }

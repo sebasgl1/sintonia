@@ -20,6 +20,9 @@ enum class Mode { EQUIPOS, JUNTOS }
 
 enum class Side { IZQUIERDA, DERECHA }
 
+/** PISTA: el psíquico da una pista para un objetivo al azar. OPINION: la app da algo y el psíquico lo ubica según su opinión. */
+enum class Style { PISTA, OPINION }
+
 data class Options(
     val mode: Mode = Mode.EQUIPOS,
     val teams: List<String> = listOf("Equipo 1", "Equipo 2"),
@@ -31,6 +34,9 @@ data class Options(
     /** Jugadores de cada equipo (en modo juntos se usa la primera lista). Vacío = sin nombres. */
     val players: List<List<String>> = listOf(emptyList(), emptyList()),
     val writtenClue: Boolean = false,
+    val style: Style = Style.PISTA,
+    /** Temas del Modo Opinión. */
+    val temas: Set<String> = Temas.defaultIds,
 )
 
 data class Round(
@@ -42,6 +48,7 @@ data class Round(
     val sideCall: Side? = null,
     val sideOk: Boolean? = null,
     val psychic: String? = null,
+    /** La pista escrita (modo pista) o lo que ubicó el psíquico (modo opinión). */
     val clue: String = "",
 ) {
     val distance get() = abs(target - guess)
@@ -84,16 +91,60 @@ object Scoring {
  * Una partida completa.
  * [recent]: cartas que salieron en partidas de los últimos días; van al final del mazo para que no se repitan pronto.
  */
-class Match(val options: Options, cards: List<Card>, recent: Set<String> = emptySet(), seed: Long = System.nanoTime()) {
+class Match(
+    val options: Options, cards: List<Card>, recent: Set<String> = emptySet(), seed: Long = System.nanoTime(),
+    temas: List<Tema> = Temas.all,
+) {
     private val rnd = Random(seed)
     private val deck: ArrayDeque<Card>
     private val used = mutableListOf<Card>()
+
+    val opinion get() = options.style == Style.OPINION
+
+    /** Mazo de un tema del modo opinión: elementos sin salir primero, y espectros en rotación. */
+    private inner class TemaDeck(val tema: Tema, recent: Set<String>) {
+        val items: ArrayDeque<String>
+        val usedItems = mutableListOf<String>()
+        val spectra = ArrayDeque<Pair<String, String>>()
+        init {
+            val (seen, fresh) = tema.items.partition { itemKey(tema.id, it) in recent }
+            items = ArrayDeque(fresh.shuffled(rnd) + seen.shuffled(rnd))
+        }
+        fun spectrum(): Pair<String, String> {
+            if (spectra.isEmpty()) spectra.addAll(tema.spectra.shuffled(rnd))
+            return spectra.removeFirst()
+        }
+        fun take(n: Int): List<String> {
+            val out = mutableListOf<String>()
+            while (out.size < n) {
+                if (items.isEmpty()) {
+                    val back = usedItems.filter { it !in out }.shuffled(rnd)
+                    if (back.isEmpty()) break
+                    items.addAll(back); usedItems.removeAll(back)
+                }
+                val x = items.removeFirst()
+                if (x !in out) { out += x; usedItems += x }
+            }
+            return out
+        }
+        fun forget(item: String) { if (items.remove(item)) usedItems += item }
+    }
+
+    private val temaDecks: List<TemaDeck>
+    private val temaOrder = ArrayDeque<Int>()
+    private var lastTema = -1
 
     init {
         val pool = cards.filter { it.pack in options.packs }.distinctBy { it.key }.ifEmpty { cards.filter { !it.spicy } }
         val (seen, fresh) = pool.partition { it.key in recent }
         deck = ArrayDeque(fresh.shuffled(rnd) + seen.shuffled(rnd))
+        val playable = temas.filter { it.items.isNotEmpty() && it.spectra.isNotEmpty() }
+        temaDecks = playable.filter { it.id in options.temas }.ifEmpty { playable.filter { it.id != Temas.PARCHE } }.map { TemaDeck(it, recent) }
     }
+
+    /** Opciones para el psíquico en el modo opinión (del mismo tema que la carta). */
+    var choices: List<String> = emptyList()
+        private set
 
     val scores = IntArray(2)
     val history = mutableListOf<Round>()
@@ -105,7 +156,7 @@ class Match(val options: Options, cards: List<Card>, recent: Set<String> = empty
         private set
     var card: Card = draw()
         private set
-    var target: Double = Scoring.randomTarget(rnd)
+    var target: Double = if (opinion) CENTER else Scoring.randomTarget(rnd)
         private set
     var rerollsLeft = 1
         private set
@@ -137,6 +188,7 @@ class Match(val options: Options, cards: List<Card>, recent: Set<String> = empty
         }
 
     private fun draw(): Card {
+        if (opinion && temaDecks.isNotEmpty()) return drawOpinion()
         if (deck.isEmpty()) {
             // Se acabaron: vuelven a salir las usadas, en otro orden
             deck.addAll(used.shuffled(rnd)); used.clear()
@@ -144,18 +196,39 @@ class Match(val options: Options, cards: List<Card>, recent: Set<String> = empty
         return deck.removeFirst().also { used += it }
     }
 
-    /** El psíquico pide otra carta (una vez por turno). */
+    private fun drawOpinion(): Card {
+        if (temaOrder.isEmpty()) {
+            val order = temaDecks.indices.shuffled(rnd).toMutableList()
+            if (order.size > 1 && order[0] == lastTema) { order.removeAt(0); order.add(1, lastTema) }
+            temaOrder.addAll(order)
+        }
+        val i = temaOrder.removeFirst()
+        lastTema = i
+        val d = temaDecks[i]
+        val (l, r) = d.spectrum()
+        choices = d.take(CHOICES)
+        return Card(l, r, d.tema.id)
+    }
+
+    /** Tema de la carta actual (modo opinión). */
+    val tema: Tema? get() = if (opinion) temaDecks.firstOrNull { it.tema.id == card.pack }?.tema else null
+
+    /** El psíquico pide otra carta (una vez por turno). En modo opinión también cambian las opciones. */
     fun reroll(): Boolean {
         if (rerollsLeft <= 0) return false
         rerollsLeft--
         card = draw()
+        if (opinion) clue = ""
         return true
     }
 
-    /** Objetivo nuevo con la misma carta (si lo vio quien no era el psíquico). */
-    fun newTarget() { target = Scoring.randomTarget(rnd) }
+    /** Objetivo nuevo con la misma carta (si lo vio quien no era el psíquico). En modo opinión lo vuelve a ubicar el psíquico. */
+    fun newTarget() { target = if (opinion) CENTER else Scoring.randomTarget(rnd) }
 
-    fun setClue(c: String) { clue = c.trim().take(60) }
+    /** Modo opinión: el psíquico pone el objetivo donde cree que va lo que escogió. */
+    fun placeTarget(v: Double) { target = v.coerceIn(Scoring.MIN, Scoring.MAX) }
+
+    fun setClue(c: String) { clue = c.trim().take(if (opinion) 40 else 60) }
 
     fun lockGuess(g: Double) { guess = g.coerceIn(Scoring.MIN, Scoring.MAX) }
 
@@ -187,7 +260,7 @@ class Match(val options: Options, cards: List<Card>, recent: Set<String> = empty
     /** Prepara la siguiente carta y objetivo. */
     fun nextRound() {
         card = draw()
-        target = Scoring.randomTarget(rnd)
+        target = if (opinion) CENTER else Scoring.randomTarget(rnd)
         rerollsLeft = 1
         guess = 90.0
         clue = ""
@@ -219,8 +292,15 @@ class Match(val options: Options, cards: List<Card>, recent: Set<String> = empty
 
     /** Para restaurar una partida guardada. */
     fun restore(team: Int, card: Card, target: Double, rerolls: Int, bonus: Int, catchUp: Boolean,
-                scores: IntArray, history: List<Round>, psychicTurns: IntArray = intArrayOf(0, 0), clue: String = "") {
+                scores: IntArray, history: List<Round>, psychicTurns: IntArray = intArrayOf(0, 0), clue: String = "",
+                choices: List<String> = emptyList()) {
         this.team = team; this.card = card; this.target = target; this.rerollsLeft = rerolls
+        if (opinion) {
+            this.choices = choices
+            // Que no vuelvan a salir pronto los elementos que ya se jugaron
+            history.forEach { r -> temaDecks.firstOrNull { it.tema.id == r.card.pack }?.forget(r.clue) }
+            temaDecks.firstOrNull { it.tema.id == card.pack }?.let { d -> choices.forEach { d.forget(it) } }
+        }
         this.bonusRounds = bonus; this.catchUp = catchUp; this.clue = clue
         scores.copyInto(this.scores)
         psychicTurns.copyInto(this.psychicTurns)
@@ -232,6 +312,13 @@ class Match(val options: Options, cards: List<Card>, recent: Set<String> = empty
     }
 
     companion object {
+        /** Cuántas opciones recibe el psíquico en el modo opinión. */
+        const val CHOICES = 3
+        const val CENTER = 90.0
+
+        /** Para recordar qué elementos del modo opinión ya salieron. */
+        fun itemKey(tema: String, item: String) = "o:$tema|$item"
+
         /** Calificación del modo juntos según el puntaje promedio por carta. */
         fun coopRating(score: Int, rounds: Int): String {
             val avg = if (rounds == 0) 0.0 else score.toDouble() / rounds

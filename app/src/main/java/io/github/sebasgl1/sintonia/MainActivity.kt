@@ -477,12 +477,16 @@ fun CardBanner(card: Card) {
     }
 }
 
-/** La pista escrita por el psíquico, grande y entre comillas. */
+/** La pista escrita por el psíquico (o lo que ubicó, en modo opinión), grande y entre comillas. */
 @Composable
-fun ClueLine(clue: String, psychic: String?) {
+fun ClueLine(clue: String, psychic: String?, tema: Tema? = null) {
     if (clue.isBlank()) return
     Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp)) {
-        Muted(if (psychic != null) "Pista de $psychic" else "La pista")
+        Muted(when {
+            tema != null -> "${tema.emoji} ${tema.name} · " + (psychic?.let { "$it ubicó" } ?: "el psíquico ubicó")
+            psychic != null -> "Pista de $psychic"
+            else -> "La pista"
+        })
         Text("“$clue”", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Sun, modifier = Modifier.testTag("pista"))
     }
 }
@@ -559,6 +563,8 @@ fun HowToScreen(game: Game) {
             "🃏 Paquetes y cartas propias" to "Escojan los temas que quieran y creen cartas con los chistes de su parche en \"Mis cartas\". Las que ya salieron en los últimos días quedan de últimas.",
             "✍️ Pista escrita" to "Si la activan, el psíquico escribe su pista y queda en pantalla mientras adivinan. Al final se ven todas en el resumen.",
             "🚫 Reglas de la pista" to "Nada de números, porcentajes ni señalar. La pista debe ser una idea, no una posición.",
+            "💬 Modo Opinión" to "Sin pistas: la app le da al psíquico un tema, dos extremos y 3 opciones (por ejemplo Películas: Nunca la vería ↔ La repetiría siempre, con Titanic, Shrek o Coco). Escoge una que conozca, la ubica en el dial según su gusto y esconde. Los demás ven lo que escogió y adivinan dónde lo puso. El psíquico no puede hablar mientras adivinan.",
+            "👯 El parche" to "En el Modo Opinión, el tema \"El parche\" usa los nombres de los jugadores y la gente que agreguen: ¿qué tan puntual es Pipe? ¿qué tan buen bailarín es Sara?",
         )
         rules.forEach { (t, d) ->
             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).padding(14.dp)) {
@@ -605,13 +611,28 @@ fun PlayersEditor(title: String, names: List<String>, tag: String, onChange: (Li
 @Composable
 fun SetupScreen(game: Game) {
     val o = game.options
-    val available = game.availableCards(o)
+    val opinion = o.style == Style.OPINION
+    val available = if (opinion) game.availableItems(o) else game.availableCards(o)
     Page(bottom = {
-        if (available < 5) Muted(if (available == 0) "Escojan al menos un paquete con cartas." else "Hay pocas cartas: se van a repetir.",
+        if (available < 5) Muted(
+            when {
+                available > 0 -> if (opinion) "Hay pocos elementos: se van a repetir." else "Hay pocas cartas: se van a repetir."
+                opinion -> "Escojan al menos un tema con elementos."
+                else -> "Escojan al menos un paquete con cartas."
+            },
             Modifier.fillMaxWidth().padding(bottom = 6.dp), TextAlign.Center)
         BigButton("¡A jugar!", "start", enabled = available > 0) { game.start() }
     }) {
         Text("Nueva partida", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        SectionTitle("Juego")
+        FlowRow {
+            Chip("🔮 Con pista", !opinion, "estilo-pista") { game.options = o.copy(style = Style.PISTA) }
+            Chip("💬 Opinión", opinion, "estilo-opinion") { game.options = o.copy(style = Style.OPINION) }
+        }
+        Muted(
+            if (opinion) "La app le da algo al psíquico (una película, una comida, alguien del parche…), él lo ubica según su gusto y los demás adivinan dónde lo puso."
+            else "El objetivo sale al azar y el psíquico da una pista para ubicarlo."
+        )
         SectionTitle("Modo")
         FlowRow {
             Chip("👥 Dos equipos", o.mode == Mode.EQUIPOS, "mode-equipos") { game.options = o.copy(mode = Mode.EQUIPOS) }
@@ -645,7 +666,7 @@ fun SetupScreen(game: Game) {
             SectionTitle("Reglas")
             Stepper("Cartas", o.coopRounds, 3..15, "cartas") { game.options = o.copy(coopRounds = it) }
         }
-        SwitchRow("✍️ Pista escrita", "El psíquico escribe su pista y queda en pantalla mientras adivinan.", o.writtenClue, "pista-escrita") {
+        if (!opinion) SwitchRow("✍️ Pista escrita", "El psíquico escribe su pista y queda en pantalla mientras adivinan.", o.writtenClue, "pista-escrita") {
             game.options = o.copy(writtenClue = it)
         }
         SectionTitle("Tiempo para adivinar")
@@ -654,6 +675,20 @@ fun SetupScreen(game: Game) {
                 Chip(label, o.guessSeconds == sec, "time-$sec") { game.options = o.copy(guessSeconds = sec) }
             }
         }
+        if (opinion) {
+            SectionTitle("Temas · $available elementos")
+            FlowRow {
+                Temas.all.forEach { t ->
+                    val on = t.id in o.temas
+                    Chip("${t.emoji} ${t.name} (${game.temaCount(t.id, o)})", on, "tema-${t.id}") {
+                        game.options = o.copy(temas = if (on) o.temas - t.id else o.temas + t.id)
+                    }
+                }
+            }
+            Muted("👯 El parche usa los nombres de los jugadores y la gente que agreguen en \"Mis elementos\".")
+            Spacer(Modifier.height(8.dp))
+            GhostButton("⭐ Mis elementos", "mis-cartas") { game.screen = Screen.MyCards }
+        } else {
         SectionTitle("Paquetes de cartas · $available cartas")
         FlowRow {
             Cartas.packs.forEach { p ->
@@ -670,6 +705,7 @@ fun SetupScreen(game: Game) {
         Muted("🌶️ El paquete picante es para grupos de adultos: coqueteo, rumba, tusas y red flags.")
         Spacer(Modifier.height(8.dp))
         GhostButton("⭐ Crear mis cartas", "mis-cartas") { game.screen = Screen.MyCards }
+        }
         SectionTitle("Pantalla y sonido")
         SwitchRow("📱 Celular acostado", "Dial más grande. Durante la partida, gira el celular hacia la izquierda.", game.landscape, "acostado") {
             game.landscape = it
@@ -680,6 +716,7 @@ fun SetupScreen(game: Game) {
 
 @Composable
 fun MyCardsScreen(game: Game) {
+    if (game.options.style == Style.OPINION) { MyItemsScreen(game); return }
     var left by remember { mutableStateOf("") }
     var right by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
@@ -705,6 +742,45 @@ fun MyCardsScreen(game: Game) {
             ) {
                 Text("${c.left}  ↔  ${c.right}", Modifier.weight(1f), fontSize = 15.sp)
                 TextButton(onClick = { game.removeMyCard(c) }) { Text("✕", color = Coral, fontSize = 18.sp) }
+            }
+        }
+    }
+}
+
+/** Modo opinión: elementos que agrega el grupo a cada tema (gente del parche, lugares conocidos…). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MyItemsScreen(game: Game) {
+    var tema by remember { mutableStateOf(Temas.PARCHE) }
+    var name by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+    Page(bottom = { BigButton("Listo", "mis-cartas-listo") { game.screen = Screen.Setup } }) {
+        Text("Mis elementos", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Muted("Agreguen cosas que todos conozcan: gente del parche, la finca de alguien, la película favorita del grupo… Salen en el Modo Opinión junto con las demás.")
+        SectionTitle("Tema")
+        FlowRow {
+            Temas.all.forEach { t -> Chip("${t.emoji} ${t.name}", tema == t.id, "mio-tema-${t.id}") { tema = t.id; msg = "" } }
+        }
+        OutlinedTextField(name, { name = it.take(40); msg = "" },
+            label = { Text(if (tema == Temas.PARCHE) "Nombre (ej. la tía Gloria)" else "Elemento (ej. la finca de Sara)") },
+            singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("mio-input"))
+        Spacer(Modifier.height(8.dp))
+        BigButton("Agregar", "mio-agregar", enabled = name.isNotBlank(), color = Teal) {
+            if (game.addMyItem(tema, name)) { name = ""; msg = "✅ Agregado" } else msg = "Ya está en ese tema."
+        }
+        if (msg.isNotEmpty()) Muted(msg, Modifier.padding(top = 6.dp))
+        val names = game.options.players.flatten()
+        if (names.isNotEmpty()) Muted("👯 Los jugadores (${names.joinToString()}) ya salen en El parche.", Modifier.padding(top = 10.dp))
+        SectionTitle("Agregados · ${game.myItems.size}")
+        if (game.myItems.isEmpty()) Muted("Todavía no hay ninguno.")
+        game.myItems.reversed().forEach { item ->
+            val t = Temas.byId(item.first)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface)
+                    .padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("${t?.emoji ?: ""} ${item.second}", Modifier.weight(1f), fontSize = 15.sp)
+                TextButton(onClick = { game.removeMyItem(item) }) { Text("✕", color = Coral, fontSize = 18.sp) }
             }
         }
     }
@@ -741,7 +817,8 @@ fun HandoffScreen(game: Game) {
             )
         }
         Spacer(Modifier.height(10.dp))
-        Muted("Los demás, no miren la pantalla hasta que el psíquico diga su pista.")
+        Muted(if (m.opinion) "Los demás, no miren la pantalla hasta que el psíquico esconda su respuesta."
+            else "Los demás, no miren la pantalla hasta que el psíquico diga su pista.")
     }
 }
 
@@ -783,6 +860,7 @@ fun DialScreen(
 @Composable
 fun PsychicScreen(game: Game) {
     val m = game.match ?: return
+    if (m.opinion) { OpinionPsychicScreen(game); return }
     game.tick
     var writing by remember { mutableStateOf(false) }
     val needsClue = m.options.writtenClue && m.clue.isBlank()
@@ -833,6 +911,78 @@ fun PsychicScreen(game: Game) {
     }
 }
 
+/** Modo opinión: el psíquico escoge una de las opciones (o escribe otra) y la ubica arrastrando la franja. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OpinionPsychicScreen(game: Game) {
+    val m = game.match ?: return
+    game.tick
+    val view = LocalView.current
+    var writing by remember { mutableStateOf(false) }
+    var lastTick by remember { mutableDoubleStateOf(-100.0) }
+    val tema = m.tema
+    val picked = m.clue
+    val onPlace: (Double) -> Unit = { v ->
+        game.place(v)
+        if (abs(v - lastTick) >= 5.0) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); lastTick = v }
+    }
+    DialScreen(game, m.card, dial = { mod ->
+        Dial(
+            needle = null, target = if (picked.isNotBlank()) game.placed else null, modifier = mod,
+            onNeedle = onPlace.takeIf { picked.isNotBlank() },
+        )
+    }, bottom = {
+        if (m.rerollsLeft > 0) { GhostButton("Otras opciones", "otra-carta") { game.reroll() }; Spacer(Modifier.height(8.dp)) }
+        BigButton("Listo: esconder", "esconder", enabled = game.readyToHide) { game.toGuess() }
+        TextButton(onClick = { game.backToHandoff() }, modifier = Modifier.fillMaxWidth().testTag("no-soy")) {
+            Text("No soy el psíquico, volver", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }) {
+        Text(
+            when {
+                m.psychic != null -> "🔮 Solo ${m.psychic}"
+                m.teamMode -> "🔮 Psíquico de ${game.teamName(m.team)}"
+                else -> "🔮 Solo el psíquico"
+            },
+            fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (m.teamMode) TeamColors[m.team] else Plum,
+        )
+        if (tema != null) Text("${tema.emoji} ${tema.name}", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Sun, modifier = Modifier.padding(top = 4.dp).testTag("tema"))
+        Muted("1. Escoge uno que conozcas:", Modifier.padding(top = 8.dp, bottom = 6.dp))
+        FlowRow {
+            m.choices.forEachIndexed { i, c -> Chip(c, c == picked, "opcion-$i") { game.pick(c) } }
+            if (picked.isNotBlank() && picked !in m.choices) Chip(picked, true, "opcion-propia") { writing = true }
+            Chip("✍️ Otro", false, "opcion-otro") { writing = true }
+        }
+        Muted(
+            when {
+                picked.isBlank() -> "2. Luego lo ubicas en el dial según tu opinión."
+                game.placed == null -> "2. Toca el dial para ubicar “$picked” según tu opinión."
+                else -> "2. Arrastra la franja hasta que quede donde tú lo pondrías."
+            },
+            Modifier.padding(top = 4.dp),
+        )
+        Muted("Luego esconde y pasa el celular. No digas nada: los demás verán lo que escogiste.", Modifier.padding(top = 8.dp))
+    }
+    if (writing) {
+        var text by remember { mutableStateOf(if (picked in m.choices) "" else picked) }
+        AlertDialog(
+            onDismissRequest = { writing = false },
+            title = { Text(tema?.let { "Otro de ${it.name.lowercase()}" } ?: "Otro") },
+            text = {
+                Column {
+                    if (game.landscape) Muted("Gira el celular para escribir.", Modifier.padding(bottom = 6.dp))
+                    OutlinedTextField(text, { text = it.take(40) }, singleLine = true, placeholder = { Text("Algo que todos conozcan") },
+                        modifier = Modifier.fillMaxWidth().testTag("opcion-input"))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { game.pick(text); writing = false }, enabled = text.isNotBlank(), modifier = Modifier.testTag("opcion-ok")) { Text("Listo") }
+            },
+            dismissButton = { TextButton(onClick = { writing = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
 @Composable
 fun GuessScreen(game: Game) {
     val m = game.match ?: return
@@ -867,11 +1017,14 @@ fun GuessScreen(game: Game) {
         Scoreboard(game)
         Spacer(Modifier.height(12.dp))
         Text(
-            if (m.teamMode) "${game.teamName(m.team)}: muevan la aguja a donde creen que está el objetivo."
-            else "Muevan la aguja a donde creen que está el objetivo.",
+            when {
+                m.opinion -> (if (m.teamMode) "${game.teamName(m.team)}: " else "") + "¿dónde lo puso ${m.psychic ?: "el psíquico"}? Muevan la aguja."
+                m.teamMode -> "${game.teamName(m.team)}: muevan la aguja a donde creen que está el objetivo."
+                else -> "Muevan la aguja a donde creen que está el objetivo."
+            },
             fontSize = 17.sp,
         )
-        ClueLine(m.clue, m.psychic)
+        ClueLine(m.clue, m.psychic, m.tema)
         if (m.options.guessSeconds > 0) {
             Text(if (left > 0) "⏱ ${left / 60}:${"%02d".format(left % 60)}" else "⏱ ¡Tiempo!", fontSize = 22.sp,
                 fontWeight = FontWeight.Bold, color = if (left <= 10) Coral else Sun, modifier = Modifier.padding(top = 6.dp))
@@ -899,7 +1052,7 @@ fun SideBetScreen(game: Game) {
         Text(game.teamName(other), fontSize = 26.sp, fontWeight = FontWeight.Black, color = TeamColors[other])
         Text("¿El objetivo quedó a la izquierda o a la derecha de la aguja?", fontSize = 17.sp)
         Muted("Si aciertan, ganan 1 punto.")
-        ClueLine(m.clue, m.psychic)
+        ClueLine(m.clue, m.psychic, m.tema)
     }
 }
 
@@ -949,7 +1102,7 @@ fun RevealScreen(game: Game) {
                     if (r.points == 4) Text("🎁 ¡Carta extra!", color = Sun, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
                 }
             }
-            ClueLine(r.clue, r.psychic)
+            ClueLine(r.clue, r.psychic, if (m.opinion) Temas.byId(r.card.pack) else null)
         }
         if (shown && r.points == 4) Confetti()
     }
