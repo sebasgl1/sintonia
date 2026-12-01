@@ -14,6 +14,7 @@ object Cartas {
         Pack("comida", "Comida y bebida", "🍽️"),
         Pack("entretenimiento", "Cine, música y deporte", "🎬"),
         Pack("vida", "Vida diaria", "🏙️"),
+        Pack("navidad", "Navidad y fin de año", "🎄"),
         Pack("picante", "Picante", "🌶️", adults = true),
     )
 
@@ -270,6 +271,44 @@ object Cartas {
             Fila corta|Fila infinita
             Trámite fácil|Trámite imposible
             Se arregla hablando|Se arregla con abogado
+        """,
+        "navidad" to """
+            Novena aburrida|Novena con todo el despliegue
+            Buñuelo crudo|Buñuelo perfecto
+            Natilla aguada|Natilla que se para sola
+            Aguinaldo barato|Aguinaldo soñado
+            Pesebre sencillo|Pesebre de concurso
+            Alumbrado normal|Alumbrado que se ve desde el espacio
+            Regalo de última hora|Regalo planeado desde junio
+            Tío callado en la cena|Tío que no para de hablar
+            Villancico que nadie se sabe|Villancico que todos gritan
+            Cena de 24 sencilla|Cena de 24 para un batallón
+            Abrazo de año nuevo rápido|Abrazo de año nuevo eterno
+            Propósito fácil de cumplir|Propósito imposible
+            Agüero que no sirve|Agüero que sí funciona
+            Maleta para darle la vuelta a la cuadra|Maleta para viajar de verdad
+            Uvas a las doce: fácil|Uvas a las doce: misión imposible
+            31 tranquilo en casa|31 de rumba hasta el amanecer
+            Pólvora mansita|Pólvora peligrosa
+            Prima bien gastada|Prima que se esfumó
+            Amigo secreto aburrido|Amigo secreto épico
+            Vacaciones en casa|Vacaciones soñadas
+            Ropa de estreno sencilla|Ropa de estreno espectacular
+            Árbol minimalista|Árbol con mil adornos
+            Hojaldra seca|Hojaldra deliciosa
+            Ajiaco de diciembre normal|Ajiaco de diciembre legendario
+            Familia pequeña en navidad|Familia de 40 personas
+            Juego de aguinaldo fácil|Juego de aguinaldo imposible
+            Película navideña mala|Clásico navideño
+            Decoración para el 1 de diciembre|Decoración desde octubre
+            Muñeco de año viejo feo|Muñeco de año viejo de concurso
+            Mensaje de feliz año copiado|Mensaje de feliz año sentido
+            Guayabo del 1 de enero leve|Guayabo del 1 de enero mortal
+            Regalo útil|Regalo que nadie va a usar
+            Cuento de navidad tierno|Cuento de navidad que da miedo
+            Calma en el centro comercial|Centro comercial el 23 de diciembre
+            Cenar a las 8|Cenar a las 12
+            Sentimental en navidad|Grinch total
         """,
         "picante" to """
             Inocente|Pervertido

@@ -87,6 +87,7 @@ class FlowTest {
                 var guard = 0
                 while (!has("otra-vez") && guard++ < 8) playRound(null)
                 assertTrue("no llegó al final", has("otra-vez"))
+                assertTrue("falta compartir", has("compartir"))
             } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
         }
     }

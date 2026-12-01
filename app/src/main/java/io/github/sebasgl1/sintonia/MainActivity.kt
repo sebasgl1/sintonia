@@ -953,12 +953,16 @@ fun RevealScreen(game: Game) {
 fun EndScreen(game: Game) {
     val m = game.match ?: return
     val fx = LocalFx.current
+    val ctx = LocalContext.current
     LaunchedEffect(Unit) { fx?.play(Fx.VICTORIA) }
     Box(Modifier.fillMaxSize()) {
         Page(bottom = {
             BigButton("Jugar otra vez", "otra-vez") { game.playAgain() }
             Spacer(Modifier.height(10.dp))
-            GhostButton("Inicio", "inicio") { game.quit() }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) { GhostButton("📤 Compartir", "compartir") { runCatching { ShareCard.share(ctx, m) { game.teamName(it) } } } }
+                Box(Modifier.weight(1f)) { GhostButton("Inicio", "inicio") { game.quit() } }
+            }
         }) {
             Spacer(Modifier.height(20.dp))
             if (m.teamMode) {

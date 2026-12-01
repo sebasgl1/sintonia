@@ -205,6 +205,12 @@ class Game(private val ctx: Context) {
             ?: Options(packs = Cartas.defaultPacks)
         sound = prefs.getBoolean("sound", true)
         landscape = prefs.getBoolean("acostado", true)
+        // Paquetes nuevos: se activan una vez para quien ya tenía su configuración guardada
+        val known = prefs.getStringSet("paquetes_vistos", null)
+            ?: if (prefs.contains("options")) setOf("clasicas", "parche", "comida", "entretenimiento", "vida", "picante") else null
+        val fresh = Cartas.packs.filter { !it.adults && known != null && it.id !in known }.map { it.id }
+        if (fresh.isNotEmpty()) options = options.copy(packs = options.packs + fresh)
+        prefs.edit().putStringSet("paquetes_vistos", Cartas.packs.map { it.id }.toSet()).apply()
     }
 
     private fun cardJson(c: Card) = JSONObject().put("l", c.left).put("r", c.right).put("p", c.pack)
