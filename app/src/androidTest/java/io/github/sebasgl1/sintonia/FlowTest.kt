@@ -152,7 +152,7 @@ class FlowTest {
                 type("mia-der", "Plan de Sara")
                 tap("mia-agregar")
                 tap("mis-cartas-listo")
-                listOf("clasicas", "parche", "comida", "entretenimiento", "vida").forEach { tap("pack-$it") }
+                Cartas.packs.filter { !it.adults }.forEach { tap("pack-${it.id}") }
                 tap("start")
                 tap("ver-carta")
                 rule.waitUntil(5000) { rule.onAllNodes(hasText("Plan de Pipe", substring = true)).fetchSemanticsNodes().isNotEmpty() }
