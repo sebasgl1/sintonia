@@ -358,10 +358,16 @@ fun Dial(
         // Fondo
         drawArc(Color(0xFF2A2D4F), 180f, 180f, true, Offset(cx - r - 10f, cy - r - 10f), Size(r * 2 + 20f, r * 2 + 20f))
         drawArc(Cream, 180f, 180f, true, topLeft, box)
+        // Marcas: la mitad y los cuartos resaltan más que las demás (sin números, para no volverlo exacto)
         for (i in 1 until 12) {
             val a = Math.toRadians(180.0 - i * 15.0)
-            drawLine(Color(0x22101227), Offset(cx + (r * 0.86f * cos(a)).toFloat(), cy - (r * 0.86f * sin(a)).toFloat()),
-                Offset(cx + (r * cos(a)).toFloat(), cy - (r * sin(a)).toFloat()), 3f)
+            val (from, width, color) = when (i) {
+                6 -> Triple(0.62f, r * 0.022f, Color(0x8C101227))        // mitad
+                3, 9 -> Triple(0.74f, r * 0.016f, Color(0x66101227))     // cuartos
+                else -> Triple(0.88f, r * 0.008f, Color(0x2E101227))
+            }
+            drawLine(color, Offset(cx + (r * from * cos(a)).toFloat(), cy - (r * from * sin(a)).toFloat()),
+                Offset(cx + (r * cos(a)).toFloat(), cy - (r * sin(a)).toFloat()), width, StrokeCap.Round)
         }
         // Objetivo: franjas con color y rayas (se distinguen aunque haya poca luz o no se vean bien los colores)
         if (target != null && reveal > 0f) {
