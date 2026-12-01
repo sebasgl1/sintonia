@@ -130,8 +130,10 @@ class FlowTest {
                 tap("escribir-pista")
                 type("pista-input", "una sopa recién servida")
                 tap("pista-ok")
-                tap("esconder")
-                rule.waitUntil(5000) { has("pista") }
+                rule.waitUntil(5000) { !has("pista-input") }   // que se cierre la ventana de la pista
+                var tries = 0
+                while (!has("bloquear") && tries++ < 4) { tap("esconder"); runCatching { rule.waitUntil(1500) { has("bloquear") } } }
+                rule.waitUntil(5000) { has("bloquear") && has("pista") }
                 tap("aguja-der"); tap("aguja-der")
                 tap("bloquear")
                 tap("izquierda")
