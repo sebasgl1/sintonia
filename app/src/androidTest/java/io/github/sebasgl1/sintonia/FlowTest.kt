@@ -1,6 +1,7 @@
 package io.github.sebasgl1.sintonia
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
@@ -166,17 +168,22 @@ class FlowTest {
 
     private fun seen(t: String) = rule.onAllNodes(hasText(t, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
-    /** Toque sin desplazar (con el celular acostado, el desplazamiento automático de la prueba calcula mal la posición). */
-    private fun tapHere(tag: String) {
+    /**
+     * Activa el botón sin tocar coordenadas: con el celular acostado, la prueba ubica mal lo que está
+     * dentro de la columna con desplazamiento girada (en el celular de verdad funciona bien).
+     */
+    private fun press(tag: String) {
         rule.waitUntil(5000) { has(tag) }
-        rule.onNodeWithTag(tag).performClick()
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
     /** El psíquico toca el dial para ubicar lo que escogió y esconde. */
     private fun placeAndHide() {
+        runCatching { rule.onNodeWithTag("dial").performScrollTo() }   // con el celular derecho puede quedar abajo
         rule.onNodeWithTag("dial").performTouchInput { click(center) }
         rule.waitForIdle()
+        rule.waitUntil(5000) { !seen("Toca el dial") }
         var tries = 0
         while (!has("bloquear") && tries++ < 4) { tap("esconder"); runCatching { rule.waitUntil(1500) { has("bloquear") } } }
         rule.waitUntil(5000) { has("bloquear") && has("pista") }
@@ -193,7 +200,7 @@ class FlowTest {
                 tap("ver-carta")
                 rule.waitUntil(5000) { has("opcion-0") && has("tema") }
                 rule.onNodeWithTag("esconder").assertIsNotEnabled()   // primero escoger y ubicar
-                tapHere("opcion-0")
+                press("opcion-0")
                 rule.waitUntil(5000) { seen("Toca el dial") }
                 placeAndHide()
                 tap("aguja-der")
@@ -227,9 +234,9 @@ class FlowTest {
                 tap("ver-carta")
                 rule.waitUntil(5000) { has("opcion-0") }
                 assertTrue(seen("La tía Gloria"))
-                tap("opcion-0")
+                press("opcion-0")
                 // El psíquico cambia de idea y escribe su propia opción
-                tap("opcion-otro")
+                press("opcion-otro")
                 type("opcion-input", "La finca de Sara")
                 tap("opcion-ok")
                 rule.waitUntil(5000) { !has("opcion-input") }
