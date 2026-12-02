@@ -193,14 +193,9 @@ class FlowTest {
                 tap("izquierda")
                 rule.waitUntil(8000) { has("resultado") }
                 tap("siguiente")
-                // Segunda ronda: el psíquico escribe su propia opción
+                // Segunda ronda: le toca al otro equipo con opciones nuevas
                 tap("ver-carta")
-                tap("opcion-otro")
-                type("opcion-input", "La finca de Sara")
-                tap("opcion-ok")
-                rule.waitUntil(5000) { !has("opcion-input") }
-                placeAndHide()
-                assertTrue(seen("La finca de Sara"))
+                rule.waitUntil(5000) { has("opcion-0") && has("tema") }
             } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
         }
     }
@@ -225,7 +220,13 @@ class FlowTest {
                 rule.waitUntil(5000) { has("opcion-0") }
                 assertTrue(seen("La tía Gloria"))
                 tap("opcion-0")
+                // El psíquico cambia de idea y escribe su propia opción
+                tap("opcion-otro")
+                type("opcion-input", "La finca de Sara")
+                tap("opcion-ok")
+                rule.waitUntil(5000) { !has("opcion-input") }
                 placeAndHide()
+                assertTrue(seen("La finca de Sara"))
                 tap("bloquear")
                 rule.waitUntil(8000) { has("resultado") }
             } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
