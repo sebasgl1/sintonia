@@ -166,6 +166,13 @@ class FlowTest {
 
     private fun seen(t: String) = rule.onAllNodes(hasText(t, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
+    /** Toque sin desplazar (con el celular acostado, el desplazamiento automático de la prueba calcula mal la posición). */
+    private fun tapHere(tag: String) {
+        rule.waitUntil(5000) { has(tag) }
+        rule.onNodeWithTag(tag).performClick()
+        rule.waitForIdle()
+    }
+
     /** El psíquico toca el dial para ubicar lo que escogió y esconde. */
     private fun placeAndHide() {
         rule.onNodeWithTag("dial").performTouchInput { click(center) }
@@ -186,7 +193,8 @@ class FlowTest {
                 tap("ver-carta")
                 rule.waitUntil(5000) { has("opcion-0") && has("tema") }
                 rule.onNodeWithTag("esconder").assertIsNotEnabled()   // primero escoger y ubicar
-                tap("opcion-0")
+                tapHere("opcion-0")
+                rule.waitUntil(5000) { seen("Toca el dial") }
                 placeAndHide()
                 tap("aguja-der")
                 tap("bloquear")
