@@ -241,11 +241,26 @@ class RulesTest {
     }
 
     @Test
+    fun temasDeAdultosSoloSiSeActivan() {
+        assertFalse("intimidad" in Temas.defaultIds)
+        // Sin temas válidos se usan los demás, pero nunca los de adultos
+        val m = Match(opinion(), Cartas.todas, seed = 3)
+        repeat(60) { assertFalse(Temas.byId(m.card.pack)!!.adults); m.nextRound() }
+        assertEquals("intimidad", Match(opinion("intimidad"), Cartas.todas, seed = 3).card.pack)
+    }
+
+    @Test
+    fun situacionesLargasNoSeCortan() {
+        val m = Match(opinion("pareja", "familia", "moral"), Cartas.todas, seed = 6)
+        Temas.all.filter { it.situations }.flatMap { it.items }.forEach { m.setClue(it); assertEquals(it, m.clue) }
+    }
+
+    @Test
     fun temasBienArmados() {
         Temas.all.forEach { t ->
             assertTrue("${t.id} sin espectros", t.spectra.size >= 5)
             if (t.id != Temas.PARCHE) assertTrue("${t.id}: ${t.items.size}", t.items.size >= 40)
-            t.items.forEach { assertTrue("${t.id}: $it", it.length <= 40) }
+            t.items.forEach { assertTrue("${t.id}: $it", it.length <= 60) }
             assertEquals(t.id, t.spectra.size, t.spectra.toSet().size)
         }
         assertEquals(Temas.all.size, Temas.all.map { it.id }.toSet().size)

@@ -11,16 +11,22 @@ data class Tema(
     val emoji: String,
     val spectra: List<Pair<String, String>>,
     val items: List<String>,
+    /** Los elementos son situaciones ("Gritarles a los papás"), no cosas. */
+    val situations: Boolean = false,
+    /** Solo para adultos: no sale si no lo activan. */
+    val adults: Boolean = false,
 )
 
 object Temas {
     /** Tema con los nombres de los jugadores y la gente que agregue el grupo. */
     const val PARCHE = "parche"
 
-    private fun tema(id: String, name: String, emoji: String, spectra: String, items: String) = Tema(
+    private fun tema(id: String, name: String, emoji: String, spectra: String, items: String,
+                     situations: Boolean = false, adults: Boolean = false) = Tema(
         id, name, emoji,
         spectra.lines().map { it.trim() }.filter { it.contains('|') }.map { val (l, r) = it.split('|'); l.trim() to r.trim() },
         items.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+        situations, adults,
     )
 
     val all: List<Tema> = listOf(
@@ -761,6 +767,234 @@ object Temas {
             """,
         ),
         tema(
+            "pareja", "Noviazgos e infidelidades", "💔",
+            """
+                Nada grave|Gravísimo
+                Lo perdono|No lo perdono jamás
+                Lo hablamos y ya|Termino ahí mismo
+                Me da igual|Me saca la piedra
+                Me parece normal|Me parece tóxico
+                No me dolería|Me partiría el alma
+            """,
+            """
+                Besarte con tu ex teniendo pareja
+                Escribirle al ex por su cumpleaños
+                Seguir siendo mejor amigo del ex
+                Tomarte un café con el ex y no contarlo
+                Guardar fotos con el ex
+                Revisarle el celular a tu pareja
+                Pedirle la clave del celular a tu pareja
+                Borrar un chat antes de que tu pareja lo vea
+                Tener Tinder solo por curiosidad
+                Coquetear por Instagram teniendo pareja
+                Darle like a todas las fotos de alguien que te gusta
+                Bailar pegado con otra persona en la rumba
+                Un beso de una noche estando borracho
+                Enamorarte de otra persona sin hacer nada
+                Dormir en la misma cama con un amigo
+                Irte de viaje con tu mejor amigo del otro sexo
+                Olvidar el aniversario
+                Terminar por WhatsApp
+                Desaparecer sin dar explicaciones
+                Decir "te amo" sin sentirlo
+                Decir el nombre del ex por error
+                Comparar a tu pareja con tu ex
+                Mentir sobre con cuántas personas has estado
+                Decir que estás en la casa estando de rumba
+                No presentarle tu pareja a tu familia
+                No subir fotos con tu pareja
+                Esconder que tienes pareja
+                Salir con el ex de tu mejor amigo
+                Que te guste la pareja de tu amigo
+                Cuadrarte a la semana de haber terminado
+                Volver con alguien que te fue infiel
+                Salir con dos personas al tiempo sin decirles
+                Contarle tus peleas de pareja a tu mamá
+                Contarles intimidades de tu pareja a tus amigos
+                Prohibirle una amistad a tu pareja
+                Pedirle a tu pareja que se cambie de ropa
+                Dejar a tu pareja en visto todo el día
+                Compartir la ubicación en tiempo real
+                Hacerle una escena de celos en público
+                Coquetear para conseguir algo gratis
+                Seguir hablando con quien te coqueteó
+                Saber de una infidelidad ajena y callarte
+                Estar con alguien solo por no estar solo
+                Estar con alguien por la plata
+                Dejar a tu pareja en plena Navidad
+            """,
+            situations = true,
+        ),
+        tema(
+            "familia", "Familia y amigos", "🏠",
+            """
+                Nada grave|Gravísimo
+                Lo perdono fácil|No lo perdono jamás
+                Me parece normal|Me parece terrible
+                Se arregla con un abrazo|Dejo de hablarle
+                No me daría culpa|No dormiría de la culpa
+            """,
+            """
+                Gritarles a los papás
+                Tirarles la puerta a los papás
+                Decirles mentiras a los papás
+                No llamar a la mamá en una semana
+                Olvidar el cumpleaños de la mamá
+                No ir a la cena del 24
+                Irte de la casa sin avisar
+                Vivir con los papás a los 35
+                Dejar de hablarle a un hermano
+                Contarles a los papás un secreto de tu hermano
+                Tener un hijo preferido
+                Mandar a los papás a un hogar geriátrico
+                Criticar cómo crían a sus hijos
+                Decirle a tu suegra que cocina maluco
+                Decirle a alguien que su bebé es feo
+                Pelear por una herencia
+                No prestarle plata a un hermano
+                Cobrarle arriendo a un hijo adulto
+                Hablar de política en la cena familiar
+                Faltar al matrimonio de un primo
+                Ir vestido de blanco a un matrimonio
+                No invitar a un tío al matrimonio
+                Hablar mal de un amigo a sus espaldas
+                Contar el secreto de un amigo
+                Cancelar un plan cinco minutos antes
+                Dejar plantado a un amigo
+                Alejarte de los amigos por tener pareja
+                No decirle a un amigo que le son infieles
+                Decirle a un amigo que su pareja te cae mal
+                Olvidar el cumpleaños de tu mejor amigo
+                No pagarle a un amigo lo que le debes
+                Cobrarle a un amigo cinco mil pesos
+                Regalar algo que te regalaron
+                Llegar con las manos vacías a una comida
+                Subir una foto donde tu amigo sale feo
+                No invitar a alguien del parche a un plan
+                Hacer un grupo de WhatsApp sin una persona
+                Irte de la fiesta sin despedirte
+                Vomitarle el carro a un amigo
+                Dañar algo prestado y no decir nada
+                Ponerte la ropa de tu hermano sin permiso
+                Comerte lo que otro dejó en la nevera
+            """,
+            situations = true,
+        ),
+        tema(
+            "moral", "Trabajo, plata y convivencia", "⚖️",
+            """
+                Nada grave|Gravísimo
+                Todo el mundo lo hace|Nadie debería hacerlo
+                Se lo perdono a cualquiera|No se lo perdono a nadie
+                No me daría pena|Me moriría de la pena
+                No me daría culpa|No dormiría de la culpa
+            """,
+            """
+                Decir que estás enfermo para no ir a trabajar
+                Llegar tarde todos los días al trabajo
+                Hablar mal del jefe con los compañeros
+                Quedarte con el crédito del trabajo de otro
+                Mentir en la hoja de vida
+                Renunciar sin avisar
+                Buscar otro trabajo en horario laboral
+                Enamorarte de alguien de la oficina
+                Contarles tu sueldo a los compañeros
+                Comerte el almuerzo de un compañero
+                Dormirte en una reunión
+                Copiar en un examen
+                Que la inteligencia artificial te haga la tarea
+                Colarte en una fila
+                Colarte en TransMilenio
+                Quedarte con las vueltas de más
+                Encontrarte un billete y no preguntar de quién es
+                No dejar propina
+                Regatearle a un artesano
+                Devolver ropa que ya usaste
+                Usar el Netflix de otra persona sin permiso
+                Ver películas piratas
+                Endeudarte para irte de viaje
+                Gastarte la prima en una semana
+                Mentir sobre cuánto costó algo
+                Poner música duro un domingo a las 7 a.m.
+                Hacer fiesta un martes hasta las 3 a.m.
+                No saludar en el ascensor
+                No recoger el popó del perro
+                Ver videos sin audífonos en el bus
+                Hacerte el dormido para no dar el puesto
+                Dejar los platos sucios tres días
+                Hablar en el cine
+                Contar el final de una serie
+                Quitarte los zapatos en un avión
+                Reclinar el asiento del avión
+                Escupir en la calle
+                Botar un chicle en el piso
+                Llevarte las toallas del hotel
+                Entrar comida escondida al cine
+                Leer el chat de la persona de al lado
+                Parquear en el puesto del vecino cinco minutos
+                Hacerte pasar por otro para evitar una llamada
+                Grabar a un desconocido y subirlo a redes
+            """,
+            situations = true,
+        ),
+        tema(
+            "intimidad", "Intimidad", "🌶️",
+            """
+                Nada grave|Gravísimo
+                Jamás lo haría|Lo haría sin pensarlo
+                Me parece normal|Me parece rarísimo
+                Lo contaría tranquilo|Me lo llevo a la tumba
+                No me da pena|Me muero de la pena
+            """,
+            """
+                Tener relaciones con un desconocido
+                Tener relaciones en la primera cita
+                Tener relaciones con un amigo
+                Tener relaciones con el ex
+                Tener relaciones con alguien del trabajo
+                Acostarte con el ex de un amigo
+                Pedirle nudes a alguien con quien sales
+                Mandarle nudes a tu pareja
+                Mandarle nudes a alguien que no conoces en persona
+                Tener amigos con derechos
+                Una relación abierta
+                Un trío con tu pareja
+                Un trío con dos desconocidos
+                Ir a un bar swinger por curiosidad
+                Ver porno teniendo pareja
+                Ver porno con tu pareja
+                Pagar una suscripción de OnlyFans
+                Abrir un OnlyFans
+                Fingir un orgasmo
+                Pensar en otra persona en pleno acto
+                Decir otro nombre en pleno acto
+                Dormirte en pleno acto
+                Contestar el celular en pleno acto
+                Usar juguetes con tu pareja
+                Regalarle un juguete sexual a un amigo
+                Grabarte con tu pareja si los dos quieren
+                Hacerlo en el carro
+                Hacerlo en la playa
+                Hacerlo en la casa de los suegros
+                Hacerlo en la oficina
+                Hacerlo en la cama de los papás
+                Que los vecinos te oigan
+                Que un roommate te encuentre en plena acción
+                Ir a un motel a mediodía
+                Pasar meses sin intimidad en pareja
+                Esperar hasta el matrimonio
+                Hablar de tu vida sexual con los amigos
+                Hablar de sexo con los papás
+                Escribirle a alguien solo para una noche
+                Irte de madrugada sin despedirte
+                No volver a escribir después de esa noche
+                Salir con alguien 20 años mayor
+                Ir a una playa nudista
+                Bañarte con tu pareja y las luces prendidas
+            """,
+            situations = true, adults = true,
+        ),
+        tema(
             PARCHE, "El parche", "👯",
             """
                 Pésimo bailarín|Rey de la pista
@@ -788,6 +1022,6 @@ object Temas {
 
     fun byId(id: String) = all.firstOrNull { it.id == id }
 
-    /** Temas que salen por defecto: todos. */
-    val defaultIds: Set<String> = all.map { it.id }.toSet()
+    /** Temas que salen por defecto: todos menos los de adultos. */
+    val defaultIds: Set<String> = all.filter { !it.adults }.map { it.id }.toSet()
 }

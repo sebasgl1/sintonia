@@ -292,7 +292,7 @@ fun SwitchRow(title: String, desc: String, checked: Boolean, tag: String? = null
 @Composable
 fun Chip(text: String, selected: Boolean, tag: String, onClick: () -> Unit) {
     Box(
-        Modifier.padding(end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(50))
+        Modifier.padding(end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(22.dp))
             .background(if (selected) Sun else MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick).testTag(tag).padding(horizontal = 16.dp, vertical = 10.dp),
     ) { Text(text, color = if (selected) Ink else MaterialTheme.colorScheme.onSurface, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
@@ -686,6 +686,7 @@ fun SetupScreen(game: Game) {
                 }
             }
             Muted("👯 El parche usa los nombres de los jugadores y la gente que agreguen en \"Mis elementos\".")
+            Muted("🌶️ Intimidad es para grupos de adultos; viene apagado.")
             Spacer(Modifier.height(8.dp))
             GhostButton("⭐ Mis elementos", "mis-cartas") { game.screen = Screen.MyCards }
         } else {
@@ -761,7 +762,7 @@ fun MyItemsScreen(game: Game) {
         FlowRow {
             Temas.all.forEach { t -> Chip("${t.emoji} ${t.name}", tema == t.id, "mio-tema-${t.id}") { tema = t.id; msg = "" } }
         }
-        OutlinedTextField(name, { name = it.take(40); msg = "" },
+        OutlinedTextField(name, { name = it.take(60); msg = "" },
             label = { Text(if (tema == Temas.PARCHE) "Nombre (ej. la tía Gloria)" else "Elemento (ej. la finca de Sara)") },
             singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("mio-input"))
         Spacer(Modifier.height(8.dp))
@@ -947,7 +948,7 @@ fun OpinionPsychicScreen(game: Game) {
             fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (m.teamMode) TeamColors[m.team] else Plum,
         )
         if (tema != null) Text("${tema.emoji} ${tema.name}", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Sun, modifier = Modifier.padding(top = 4.dp).testTag("tema"))
-        Muted("1. Escoge uno que conozcas:", Modifier.padding(top = 8.dp, bottom = 6.dp))
+        Muted(if (tema?.situations == true) "1. Escoge una situación:" else "1. Escoge uno que conozcas:", Modifier.padding(top = 8.dp, bottom = 6.dp))
         FlowRow {
             m.choices.forEachIndexed { i, c -> Chip(c, c == picked, "opcion-$i") { game.pick(c) } }
             if (picked.isNotBlank() && picked !in m.choices) Chip(picked, true, "opcion-propia") { writing = true }
@@ -971,7 +972,7 @@ fun OpinionPsychicScreen(game: Game) {
             text = {
                 Column {
                     if (game.landscape) Muted("Gira el celular para escribir.", Modifier.padding(bottom = 6.dp))
-                    OutlinedTextField(text, { text = it.take(40) }, singleLine = true, placeholder = { Text("Algo que todos conozcan") },
+                    OutlinedTextField(text, { text = it.take(60) }, singleLine = true, placeholder = { Text(if (tema?.situations == true) "Ej. leerle el diario a un hermano" else "Algo que todos conozcan") },
                         modifier = Modifier.fillMaxWidth().testTag("opcion-input"))
                 }
             },

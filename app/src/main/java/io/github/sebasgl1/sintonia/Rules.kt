@@ -139,7 +139,7 @@ class Match(
         val (seen, fresh) = pool.partition { it.key in recent }
         deck = ArrayDeque(fresh.shuffled(rnd) + seen.shuffled(rnd))
         val playable = temas.filter { it.items.isNotEmpty() && it.spectra.isNotEmpty() }
-        temaDecks = playable.filter { it.id in options.temas }.ifEmpty { playable.filter { it.id != Temas.PARCHE } }.map { TemaDeck(it, recent) }
+        temaDecks = playable.filter { it.id in options.temas }.ifEmpty { playable.filter { it.id != Temas.PARCHE && !it.adults } }.map { TemaDeck(it, recent) }
     }
 
     /** Opciones para el psíquico en el modo opinión (del mismo tema que la carta). */
@@ -228,7 +228,7 @@ class Match(
     /** Modo opinión: el psíquico pone el objetivo donde cree que va lo que escogió. */
     fun placeTarget(v: Double) { target = v.coerceIn(Scoring.MIN, Scoring.MAX) }
 
-    fun setClue(c: String) { clue = c.trim().take(if (opinion) 40 else 60) }
+    fun setClue(c: String) { clue = c.trim().take(60) }
 
     fun lockGuess(g: Double) { guess = g.coerceIn(Scoring.MIN, Scoring.MAX) }
 

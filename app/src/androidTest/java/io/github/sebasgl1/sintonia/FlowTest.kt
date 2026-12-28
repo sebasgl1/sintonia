@@ -229,7 +229,7 @@ class FlowTest {
                 tap("mio-agregar")
                 rule.waitUntil(5000) { seen("Agregado") }
                 tap("mis-cartas-listo")
-                Temas.all.filter { it.id != Temas.PARCHE }.forEach { tap("tema-${it.id}") }
+                Temas.all.filter { it.id != Temas.PARCHE && !it.adults }.forEach { tap("tema-${it.id}") }
                 tap("start")
                 tap("ver-carta")
                 rule.waitUntil(5000) { has("opcion-0") }

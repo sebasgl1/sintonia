@@ -23,6 +23,7 @@ object Cartas {
 
     private val bloques = mapOf(
         "clasicas" to """
+            Nada grave|Gravísimo
             Feo|Bonito
             Aburrido|Divertido
             Me da pereza|Me emociona
@@ -125,6 +126,7 @@ object Cartas {
             No presto eso|Lo presto sin pensarlo
             No me metería al sancocho por eso|Me peleo con el parche por eso
             Se lo cuento a todo el mundo|Solo se lo cuento a mi mejor amigo
+            Nada grave en una familia|Gravísimo en una familia
             Tradición que me da pereza|Tradición que espero todo el año
             Se me olvida invitarlo|Sin eso no hay fiesta
         """,
@@ -278,6 +280,7 @@ object Cartas {
         """,
         "picante" to """
             Inocente|Pervertido
+            Nada grave en una pareja|Gravísimo en una pareja
             Nada sexy|Demasiado sexy
             Coqueteo que me espanta|Coqueteo que me conquista
             Frase de conquista que da pena|Frase de conquista que sí funciona

@@ -178,7 +178,7 @@ class Game(private val ctx: Context) {
     fun removeMyCard(c: Card) { myCards = myCards - c; saveMyCards() }
 
     fun addMyItem(tema: String, name: String): Boolean {
-        val n = name.trim().take(40)
+        val n = name.trim().take(60)
         if (n.isEmpty() || Temas.byId(tema) == null) return false
         if (allTemas().firstOrNull { it.id == tema }?.items?.any { it.equals(n, ignoreCase = true) } == true) return false
         myItems = myItems + (tema to n)
@@ -278,7 +278,7 @@ class Game(private val ctx: Context) {
         prefs.edit().putStringSet("paquetes_vistos", Cartas.packs.map { it.id }.toSet()).apply()
         // Igual con los temas nuevos del modo opinión
         val knownTemas = prefs.getStringSet("temas_vistos", null)
-            ?: if (prefs.contains("options")) Temas.defaultIds - "dulces" else null
+            ?: if (prefs.contains("options")) Temas.defaultIds - setOf("dulces", "pareja", "familia", "moral") else null
         val freshTemas = if (knownTemas == null) emptySet() else Temas.defaultIds - knownTemas
         if (freshTemas.isNotEmpty()) options = options.copy(temas = options.temas + freshTemas)
         prefs.edit().putStringSet("temas_vistos", Temas.defaultIds).apply()
