@@ -3,6 +3,7 @@ package io.github.sebasgl1.sintonia
 /**
  * Modo Opinión: cada tema tiene espectros (dos extremos) y elementos conocidos.
  * El psíquico recibe un espectro y 3 elementos del mismo tema, escoge uno y lo ubica según su opinión.
+ * Los espectros deben ser de gusto o percepción: si la respuesta es obvia para todos, no hay nada que adivinar.
  */
 data class Tema(
     val id: String,
@@ -27,13 +28,15 @@ object Temas {
             "peliculas", "Películas", "🎬",
             """
                 Nunca la vería|La repetiría siempre
-                Aburrida|Épica
-                Mala|Obra maestra
-                Para llorar|Para reír
-                Para niños|Para adultos
-                Olvidable|Inolvidable
-                Para ver solo|Para ver en parche
-                Infravalorada|Sobrevalorada
+                Me aburre|Me atrapa
+                No me mueve ni un pelo|Me hace llorar a mares
+                No me da risa|Me hace reír a carcajadas
+                No entiendo su fama|Merece toda su fama
+                Me da pena que me guste|La defiendo con orgullo
+                La olvidé al otro día|Me marcó la vida
+                La quitaría a los 10 minutos|Me trasnocharía por verla
+                No la recomendaría|Obligaría a todos a verla
+                No viviría en ese mundo|Me iría a vivir a ese mundo
             """,
             """
                 Titanic
@@ -102,13 +105,15 @@ object Temas {
             "series", "Series y novelas", "📺",
             """
                 Nunca la vería|La repetiría siempre
-                Aburrida|Adictiva
-                Mala|Obra maestra
-                Para llorar|Para reír
-                Pasada de moda|Sigue vigente
-                Para ver en familia|Para ver a escondidas
-                Mal final|Final perfecto
-                Infravalorada|Sobrevalorada
+                Me aburre|Me engancha
+                No me mueve ni un pelo|Me hace llorar
+                No me da risa|Me hace reír a carcajadas
+                No entiendo su fama|Merece toda su fama
+                Me da pena que me guste|La defiendo con orgullo
+                La abandonaría en el primer capítulo|Me trasnocharía por verla
+                No la extraño|Me dejó un vacío al terminar
+                No la recomendaría|Obligaría a todos a verla
+                Sus personajes me caen mal|Sus personajes son mi familia
             """,
             """
                 Yo soy Betty, la fea
@@ -174,14 +179,17 @@ object Temas {
         tema(
             "comida", "Comida y bebida", "🍽️",
             """
-                Asquerosa|Deliciosa
-                Saludable|Chatarra
-                Para el diario|Para ocasión especial
-                Liviana|Pesadísima
-                Fácil de preparar|Difícil de preparar
-                Para el guayabo|Para la dieta
-                Barata|Cara
-                Sobrevalorada|Infravalorada
+                Maluca|Deliciosa
+                No me antoja|La quiero ya
+                La como por educación|Repito tres veces
+                Se ve horrible|Se ve provocativa
+                Nada pesada para mí|Me deja sin poder moverme
+                No me quita el guayabo|Me revive del guayabo
+                La comería una vez en la vida|La comería todos los días
+                No la pediría en una cita|La pediría en una cita
+                La regalo sin problema|No le doy ni un mordisco a nadie
+                Muy simple para mi gusto|Sabor perfecto
+                No sabe a casa|Me sabe a infancia
             """,
             """
                 Bandeja paisa
@@ -191,7 +199,6 @@ object Temas {
                 Hígado encebollado
                 Arepa con quesito
                 Buñuelos
-                Natilla
                 Lechona
                 Tamal
                 Salchipapa
@@ -209,17 +216,12 @@ object Temas {
                 Empanada
                 Chocolate con queso
                 Pandebono
-                Mazamorra
-                Obleas
-                Postre de natas
-                Ensalada de frutas
                 Kumis
                 Pollo asado
                 Mango biche con sal
                 Chicharrón
                 Arroz chino
                 Tacos
-                Helado de ron con pasas
                 Coliflor
                 Remolacha
                 Tinto
@@ -227,7 +229,6 @@ object Temas {
                 Pony Malta
                 Avena
                 Fríjoles
-                Arroz con leche
                 Sopa de verduras
                 Lasaña
                 Cereal con leche
@@ -239,24 +240,90 @@ object Temas {
                 Cazuela de mariscos
                 Pescado frito
                 Carne en polvo
-                Torta de chocolate
-                Gelatina de pata
                 Alitas BBQ
                 Ramen
                 Pasta con salsa roja
             """,
         ),
         tema(
+            "dulces", "Dulces y postres", "🍰",
+            """
+                Maluco|Delicioso
+                Poco empalagoso|Muy empalagoso
+                No me antoja|Lo quiero ya
+                Con una probada me basta|Me como cinco seguidos
+                Me lo como sin remordimiento|Me da culpa comerlo
+                Lo regalo sin problema|Lo escondo para no compartir
+                No me sabe a infancia|Me sabe a infancia
+                No lo daría de regalo|Me encantaría que me lo regalaran
+                Textura rara|Textura perfecta
+            """,
+            """
+                Natilla
+                Mazamorra con bocadillo
+                Obleas con arequipe
+                Postre de natas
+                Helado de ron con pasas
+                Arroz con leche
+                Torta de chocolate
+                Gelatina de pata
+                Arequipe
+                Bocadillo con queso
+                Tres leches
+                Cheesecake
+                Tiramisú
+                Brownie con helado
+                Flan de caramelo
+                Torta de zanahoria
+                Torta negra
+                Merengón
+                Fresas con crema
+                Cocadas
+                Brevas con arequipe
+                Dulce de papayuela
+                Solterita
+                Raspao con leche condensada
+                Leche condensada con cuchara
+                Leche en polvo a cucharadas
+                Panelitas de leche
+                Panela a mordiscos
+                Chocoramo
+                Bon Bon Bum
+                Gomitas ácidas
+                Masmelos
+                Chocolate blanco
+                Chocolate amargo
+                Nutella a cucharadas
+                Donas glaseadas
+                Churros con arequipe
+                Algodón de azúcar
+                Milo en polvo
+                Malteada de vainilla
+                Helado de mango biche
+                Paleta de coco
+                Milhoja
+                Galletas Oreo
+                Galletas de mantequilla
+                Roscón con arequipe
+                Maduro con queso y bocadillo
+                Manzana acaramelada
+                Turrón
+                Ensalada de frutas con crema
+            """,
+        ),
+        tema(
             "musica", "Música y artistas", "🎵",
             """
                 No lo soporto|Lo amo
-                Para la tusa|Para la rumba
-                Pasado de moda|Muy actual
-                Placer culposo|Orgullo total
-                Para bailar|Para escuchar tranquilo
-                Infravalorado|Sobrevalorado
-                Para la mañana|Para las 3 a.m.
-                Para cantar a grito herido|Para poner de fondo
+                No me hace bailar|Me saca a bailar
+                No me mueve ni un pelo|Me parte el alma
+                Me da pena que me guste|Lo canto con orgullo
+                No entiendo su fama|Merece toda su fama
+                No iría a verlo ni gratis|Me endeudaría por la boleta
+                Lo quito de una|Le subo a todo volumen
+                No me sé ni una|Me las sé todas
+                No me lo aguantaría en un viaje largo|Todo el viaje con esa música
+                No me pone nostálgico|Me devuelve en el tiempo
             """,
             """
                 Karol G
@@ -325,12 +392,15 @@ object Temas {
             "famosos", "Famosos", "⭐",
             """
                 Me cae mal|Me cae superbien
-                Lo invitaría a mi cumpleaños|Nunca lo invitaría
-                Sobrevalorado|Infravalorado
-                Aburrido|Divertidísimo
-                Sería mal amigo|Sería el mejor amigo
-                Sobreviviría poco en una isla|Sobreviviría años en una isla
-                Nada de plata|Demasiada plata
+                Nunca lo invitaría a mi casa|Lo invitaría a mi cumpleaños
+                No entiendo su fama|Merece toda su fama
+                Me parece aburrido|Me parece divertidísimo
+                Sería mal amigo|Sería mi mejor amigo
+                No le creo nada|Le creo todo
+                No le pediría una foto|Lloraría si lo conozco
+                No le tengo envidia|Quisiera su vida
+                Nada atractivo|Demasiado atractivo
+                No le pediría consejos|Seguiría todos sus consejos
             """,
             """
                 James Rodríguez
@@ -398,12 +468,15 @@ object Temas {
             "personajes", "Personajes", "🦸",
             """
                 Me cae mal|Me cae superbien
-                Villano|Héroe
-                Lo tendría de vecino|Jamás lo tendría de vecino
-                Inútil|Superútil
-                Aburrido|Divertidísimo
-                Tierno|Aterrador
-                Tonto|Genio
+                Jamás lo tendría de vecino|Lo tendría de vecino
+                Me parece aburrido|Me parece divertidísimo
+                Me da ternura|Me da miedo
+                No me identifico para nada|Soy yo en persona
+                No le confiaría ni un lápiz|Le confiaría mi vida
+                Mal compañero de rumba|El mejor compañero de rumba
+                No me iría de viaje con él|Le daría la vuelta al mundo con él
+                Pésimo jefe|Jefe soñado
+                Sobrevalorado|Merece más cariño
             """,
             """
                 Homero Simpson
@@ -470,13 +543,15 @@ object Temas {
             "lugares", "Lugares", "📍",
             """
                 Nunca iría|Iría ya mismo
-                Aburridor|Divertidísimo
-                Barato|Carísimo
-                Para ir en pareja|Para ir en parche
-                Feo|Hermoso
-                Tranquilo|Caótico
-                Frío|Caliente
-                Sobrevalorado|Infravalorado
+                Me aburre|Me divierte muchísimo
+                Me parece feo|Me parece hermoso
+                Me relaja|Me estresa
+                No viviría ahí ni loco|Viviría ahí feliz
+                No le veo nada romántico|Me parece romántico
+                Peor lugar para una primera cita|Mejor lugar para una primera cita
+                Con una hora me basta|Me quedaría un mes
+                No entiendo por qué va la gente|Todos deberían ir
+                No me tomaría ni una foto|Lleno el celular de fotos
             """,
             """
                 Cartagena
@@ -543,12 +618,15 @@ object Temas {
             "situaciones", "Situaciones", "😬",
             """
                 Lo odio|Me encanta
-                Nada vergonzoso|Vergüenza total
+                No me da pena|Me quiero enterrar vivo
                 Pésima idea|Gran idea
-                Nada estresante|Estrés total
-                Perdonable|Imperdonable
-                Lo hago seguido|Nunca lo haría
-                Aburridor|Emocionante
+                No me estresa|Me saca canas
+                Se lo perdono a cualquiera|No se lo perdono a nadie
+                No lo haría ni loco|Lo haría ya mismo
+                Me da pereza|Me emociona
+                No me da miedo|Me da pánico
+                Me parece normal|Me parece rarísimo
+                No me molesta|Me saca la piedra
             """,
             """
                 Escribirle al ex a las 2 a.m.
@@ -612,13 +690,15 @@ object Temas {
         tema(
             "cosas", "Cosas y apps", "🛍️",
             """
-                Inútil|Indispensable
-                Pasado de moda|De moda
-                Barato|Carísimo
-                Feo|Bonito
-                Sobrevalorado|Vale cada peso
-                Nunca lo compraría|Lo compro ya
-                Me da igual|No viviría sin eso
+                No me sirve para nada|No viviría sin eso
+                Me parece feo|Me parece hermoso
+                Ni regalado|Lo compro ya
+                No vale lo que cuesta|Vale cada peso
+                Me da pena usarlo|Lo uso con orgullo
+                Me da igual perderlo|Lloraría si lo pierdo
+                Me estresa|Me alegra la vida
+                Pésimo regalo|Regalo soñado
+                Sobrevalorado|Merece más cariño
             """,
             """
                 iPhone
@@ -683,20 +763,24 @@ object Temas {
         tema(
             PARCHE, "El parche", "👯",
             """
-                Llega temprano|Llega tardísimo
                 Pésimo bailarín|Rey de la pista
-                Ahorrador|Gastador
+                Tacaño|Botaratas
                 Tranquilo|Intenso
                 Nada chismoso|Chismoso nivel experto
-                Cocina fatal|Chef de cinco estrellas
-                Madrugador|Trasnochador
+                No le comería ni un huevo frito|Chef de cinco estrellas
                 Tímido|Alma de la fiesta
                 Mal consejero|El mejor consejero
                 Cero romántico|Romántico empedernido
-                Despistado|Detallista
-                Sobreviviría una hora en una isla|Sobreviviría años en una isla
+                Despistado|No se le escapa nada
+                No duraría ni una hora en una isla|Sería el rey de la isla
                 Pésimo con la tecnología|Genio de la tecnología
-                Desordenado|Obsesivo del orden
+                Desordenado|Psicorrígido del orden
+                Nada dramático|Protagonista de novela
+                Mal compañero de viaje|El mejor compañero de viaje
+                No le contaría un secreto|Le contaría todos mis secretos
+                Mal perdedor|El que mejor pierde
+                Me gana en todo|Le gano en todo
+                Se enoja por todo|No se enoja por nada
             """,
             "",
         ),

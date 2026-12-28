@@ -276,6 +276,12 @@ class Game(private val ctx: Context) {
         val fresh = Cartas.packs.filter { !it.adults && known != null && it.id !in known }.map { it.id }
         if (fresh.isNotEmpty()) options = options.copy(packs = options.packs + fresh)
         prefs.edit().putStringSet("paquetes_vistos", Cartas.packs.map { it.id }.toSet()).apply()
+        // Igual con los temas nuevos del modo opinión
+        val knownTemas = prefs.getStringSet("temas_vistos", null)
+            ?: if (prefs.contains("options")) Temas.defaultIds - "dulces" else null
+        val freshTemas = if (knownTemas == null) emptySet() else Temas.defaultIds - knownTemas
+        if (freshTemas.isNotEmpty()) options = options.copy(temas = options.temas + freshTemas)
+        prefs.edit().putStringSet("temas_vistos", Temas.defaultIds).apply()
     }
 
     private fun cardJson(c: Card) = JSONObject().put("l", c.left).put("r", c.right).put("p", c.pack)

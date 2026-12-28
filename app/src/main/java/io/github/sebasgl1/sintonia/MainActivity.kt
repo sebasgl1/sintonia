@@ -541,7 +541,7 @@ fun HomeScreen(game: Game) {
         Muted("Lean la mente de su parche con una sola pista.")
         Spacer(Modifier.height(26.dp))
         Dial(needle = 52.0, target = 128.0)
-        CardBanner(Card("Frío", "Caliente"))
+        CardBanner(Card("Me da pereza", "Me emociona"))
         Spacer(Modifier.height(18.dp))
         Muted("Un solo celular · de 2 a 20 personas · sin internet")
     }
@@ -553,8 +553,8 @@ fun HowToScreen(game: Game) {
         Text("Cómo se juega", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
         val rules = listOf(
-            "🎯 La idea" to "Hay un objetivo escondido en la media luna, entre dos extremos (por ejemplo Frío ↔ Caliente). Solo el psíquico lo ve.",
-            "🔮 El psíquico" to "Mira la carta y el objetivo en secreto, y dice en voz alta UNA pista que lo ubique. Si el objetivo está casi en Caliente, podría decir \"una sopa recién servida\". Si escribieron los nombres, la app dice a quién le toca.",
+            "🎯 La idea" to "Hay un objetivo escondido en la media luna, entre dos extremos (por ejemplo Me da pereza ↔ Me emociona). Solo el psíquico lo ve.",
+            "🔮 El psíquico" to "Mira la carta y el objetivo en secreto, y dice en voz alta UNA pista que lo ubique. Si el objetivo está casi en Me emociona, podría decir \"un puente festivo\". Si escribieron los nombres, la app dice a quién le toca.",
             "🧭 Su equipo" to "Discute y mueve la aguja a donde cree que está el objetivo. Con ◀ ▶ se ajusta grado a grado. Cuando estén de acuerdo, bloquean.",
             "↔️ El otro equipo" to "Apuesta si el objetivo quedó a la izquierda o a la derecha de la aguja. Si acierta, gana 1 punto (salvo que hayan dado en el centro).",
             "🏅 Puntos" to "Centro: 4 · al lado: 3 · borde: 2. Si un equipo da en el centro y sigue perdiendo, juega otra vez.",
@@ -899,7 +899,7 @@ fun PsychicScreen(game: Game) {
             text = {
                 Column {
                     if (game.landscape) Muted("Gira el celular para escribir.", Modifier.padding(bottom = 6.dp))
-                    OutlinedTextField(text, { text = it.take(60) }, singleLine = true, placeholder = { Text("Ej. una sopa recién servida") },
+                    OutlinedTextField(text, { text = it.take(60) }, singleLine = true, placeholder = { Text("Ej. un puente festivo") },
                         modifier = Modifier.fillMaxWidth().testTag("pista-input"))
                 }
             },
