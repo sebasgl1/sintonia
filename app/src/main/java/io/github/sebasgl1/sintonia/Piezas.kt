@@ -1,6 +1,7 @@
 package io.github.sebasgl1.sintonia
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -35,7 +38,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -53,82 +55,84 @@ fun Page(bottom: (@Composable ColumnScope.() -> Unit)? = null, content: @Composa
     }
 }
 
-/** Botón recortado en papel. [primary] es el de la acción principal de la pantalla. */
+/** Botón de la app. [primary] es el de la acción principal de la pantalla; los demás van solo con borde. */
 @Composable
-fun PaperButton(
+fun AppButton(
     text: String, tag: String?, modifier: Modifier, primary: Boolean = true, enabled: Boolean = true,
-    size: TextUnit = 24.sp, description: String? = null, onClick: () -> Unit,
+    size: TextUnit = 18.sp, color: Color = Sun, description: String? = null, onClick: () -> Unit,
 ) {
     val p = LocalPaleta.current
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .alpha(if (enabled) 1f else 0.4f)
-            .paper(if (primary) p.boton else p.hoja, if (primary) p.botonCanto else p.hojaCanto, p, seed = text.hashCode(), high = primary)
+            .alpha(if (enabled) 1f else 0.4f).clip(shape)
+            .then(if (primary) Modifier.background(color) else Modifier.border(1.dp, p.linea, shape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (primary) p.botonTexto else p.texto, fontSize = size, fontWeight = FontWeight.Black,
+        Text(text, color = if (primary) Ink else p.texto, fontSize = size, fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 fun BigButton(text: String, tag: String? = null, enabled: Boolean = true, onClick: () -> Unit) =
-    PaperButton(text, tag, Modifier.fillMaxWidth().height(58.dp), enabled = enabled, onClick = onClick)
+    AppButton(text, tag, Modifier.fillMaxWidth().height(58.dp), enabled = enabled, onClick = onClick)
 
 @Composable
 fun GhostButton(text: String, tag: String? = null, onClick: () -> Unit) =
-    PaperButton(text, tag, Modifier.fillMaxWidth().height(52.dp), primary = false, size = 20.sp, onClick = onClick)
+    AppButton(text, tag, Modifier.fillMaxWidth().height(52.dp), primary = false, size = 16.sp, onClick = onClick)
 
-/** Acción secundaria: texto subrayado. */
+/** Acción secundaria: solo texto. */
 @Composable
-fun LinkButton(text: String, tag: String, modifier: Modifier = Modifier, size: TextUnit = 18.sp, onClick: () -> Unit) {
+fun LinkButton(text: String, tag: String, modifier: Modifier = Modifier, size: TextUnit = 15.sp, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = modifier.testTag(tag), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-        Text(text, color = LocalPaleta.current.texto, fontSize = size, textDecoration = TextDecoration.Underline, textAlign = TextAlign.Center)
+        Text(text, color = LocalPaleta.current.texto, fontSize = size, textAlign = TextAlign.Center)
     }
 }
 
-/** Opción grande: una hoja con la esquina doblada. */
+/** Opción grande para tocar. */
 @Composable
-fun OptionCard(text: String, tag: String, seed: Int, onClick: () -> Unit) {
-    val p = LocalPaleta.current
+fun OptionCard(text: String, tag: String, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(tag).paper(p.hoja, p.hojaCanto, p, seed = seed, fold = true)
-            .clickable(role = Role.Button, onClick = onClick).padding(start = 20.dp, end = 30.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(tag).card()
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
-    ) { Text(text, fontSize = 25.sp) }
+    ) { Text(text, fontSize = 19.sp) }
 }
 
 @Composable
-fun ScreenTitle(text: String) = Text(text, fontSize = 40.sp, fontWeight = FontWeight.Black)
+fun ScreenTitle(text: String) = Text(text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
 
 @Composable
 fun SectionTitle(text: String) {
-    Text(text, fontSize = 23.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
+    Text(text.uppercase(), fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold,
+        color = LocalPaleta.current.suave, modifier = Modifier.padding(top = 22.dp, bottom = 10.dp))
 }
 
 @Composable
 fun Muted(text: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start) {
-    Text(text, color = LocalPaleta.current.suave, fontSize = 17.sp, textAlign = align, modifier = modifier)
+    Text(text, color = LocalPaleta.current.suave, fontSize = 15.sp, textAlign = align, modifier = modifier)
 }
 
-/** Hoja de papel para agrupar contenido. */
+/** Tarjeta para agrupar contenido. En modo luz lleva un borde fino, porque es blanca sobre un fondo claro. */
 @Composable
-fun Modifier.card(seed: Int): Modifier {
+fun Modifier.card(): Modifier {
     val p = LocalPaleta.current
-    return paper(p.hoja, p.hojaCanto, p, seed = seed)
+    val shape = RoundedCornerShape(14.dp)
+    return clip(shape).background(p.tarjeta).then(if (p.dark) Modifier else Modifier.border(1.dp, p.linea.copy(alpha = 0.5f), shape))
 }
 
 @Composable
 fun SwitchRow(title: String, desc: String, checked: Boolean, tag: String? = null, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 5.dp).card(title.hashCode()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).card().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 19.sp)
+            Text(title, fontSize = 16.sp)
             if (desc.isNotEmpty()) Muted(desc, Modifier.padding(top = 2.dp))
         }
         Switch(checked = checked, onCheckedChange = onChange, modifier = if (tag != null) Modifier.testTag(tag) else Modifier)
@@ -139,40 +143,41 @@ fun SwitchRow(title: String, desc: String, checked: Boolean, tag: String? = null
 fun Chip(text: String, selected: Boolean, tag: String, onClick: () -> Unit) {
     val p = LocalPaleta.current
     Box(
-        Modifier.padding(end = 10.dp, bottom = 10.dp).testTag(tag)
-            .paper(if (selected) Taxi else p.hoja, if (selected) TaxiCanto else p.hojaCanto, p, seed = tag.hashCode())
+        Modifier.padding(end = 8.dp, bottom = 8.dp).testTag(tag).clip(RoundedCornerShape(22.dp))
+            .background(if (selected) Sun else p.tarjeta)
+            .then(if (p.dark || selected) Modifier else Modifier.border(1.dp, p.linea.copy(alpha = 0.5f), RoundedCornerShape(22.dp)))
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
-    ) { Text(text, color = if (selected) Tinta else p.texto, fontSize = 18.sp) }
+    ) { Text(text, color = if (selected) Ink else p.texto, fontSize = 16.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
 }
 
 @Composable
 fun Stepper(label: String, value: Int, range: IntRange, tag: String, onChange: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 5.dp).card(label.hashCode()).padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).card().padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 19.sp, modifier = Modifier.weight(1f))
-        TextButton(onClick = { onChange(value - 1) }, enabled = value > range.first, modifier = Modifier.testTag("$tag-menos")) { Text("−", fontSize = 24.sp) }
-        Text("$value", fontSize = 24.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(36.dp), textAlign = TextAlign.Center)
-        TextButton(onClick = { onChange(value + 1) }, enabled = value < range.last, modifier = Modifier.testTag("$tag-mas")) { Text("+", fontSize = 24.sp) }
+        Text(label, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = { onChange(value - 1) }, enabled = value > range.first, modifier = Modifier.testTag("$tag-menos")) { Text("−", fontSize = 22.sp) }
+        Text("$value", fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(36.dp), textAlign = TextAlign.Center)
+        TextButton(onClick = { onChange(value + 1) }, enabled = value < range.last, modifier = Modifier.testTag("$tag-mas")) { Text("+", fontSize = 22.sp) }
     }
 }
 
 // ---------- Marcador ----------
 
-/** Un número grande con su nombre debajo. El punto lleno marca a quién le toca. */
+/** Un número grande con su nombre debajo. El color del equipo y el punto marcan a quién le toca. */
 @Composable
 fun ScoreCorner(number: String, name: String, active: Boolean, end: Boolean, modifier: Modifier = Modifier, strong: Boolean = active) {
     val p = LocalPaleta.current
-    val color = if (active) p.acento else p.suave
+    val color = if (active) p.equipos[if (end) 1 else 0] else p.suave
     Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
-        Text(number, fontSize = 42.sp, fontWeight = FontWeight.Black, color = if (strong) p.texto else p.suave)
+        Text(number, fontSize = 32.sp, fontWeight = FontWeight.Black, color = if (strong && !active) p.acento else color)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (active) {
                 Box(Modifier.size(10.dp).background(color, CircleShape))
                 Spacer(Modifier.width(6.dp))
             }
-            Text(name, fontSize = 17.sp, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, fontSize = 15.sp, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -201,17 +206,17 @@ fun scoreOf(game: Game, m: Match, active: Int?, hide: Round? = null): Score = if
 
 /** Tamaño de un título según su largo, para que quepa en una o dos líneas. */
 private fun titleSize(text: String): TextUnit = when {
-    text.length <= 18 -> 40.sp
-    text.length <= 34 -> 31.sp
-    else -> 26.sp
+    text.length <= 18 -> 30.sp
+    text.length <= 34 -> 25.sp
+    else -> 24.sp
 }
 
 /** Uno de los dos extremos de la carta. */
 @Composable
 fun Extreme(text: String, end: Boolean, tag: String, modifier: Modifier = Modifier) {
     Text(
-        text, modifier.testTag(tag), fontSize = if (text.length <= 22) 26.sp else 21.sp, fontWeight = FontWeight.Black,
-        textAlign = if (end) TextAlign.End else TextAlign.Start,
+        text, modifier.clip(RoundedCornerShape(14.dp)).background(if (end) Coral else Teal).padding(horizontal = 12.dp, vertical = 9.dp).testTag(tag),
+        color = Ink, fontSize = if (text.length <= 22) 18.sp else 15.sp, fontWeight = FontWeight.Bold, textAlign = if (end) TextAlign.End else TextAlign.Start,
     )
 }
 
@@ -231,16 +236,16 @@ fun DialScreen(
     val p = LocalPaleta.current
     val header: @Composable (Modifier) -> Unit = { mod ->
         Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(small, fontSize = 19.sp, color = smallColor ?: p.suave, textAlign = TextAlign.Center)
+            Text(small, fontSize = 16.sp, color = smallColor ?: p.suave, textAlign = TextAlign.Center)
             Text(
-                title, if (titleTag != null) Modifier.testTag(titleTag) else Modifier, fontSize = titleSize(title), fontWeight = FontWeight.Black,
+                title, if (titleTag != null) Modifier.testTag(titleTag) else Modifier, fontSize = titleSize(title), fontWeight = FontWeight.Bold,
+                color = if (titleTag != null) p.acento else p.texto,
                 textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
         }
     }
     if (game.landscape) {
         Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
-            // El dial va primero para que sus ondas queden debajo de los textos
             dial(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.64f).fillMaxHeight(0.76f))
             ScoreCorner(score.left, score.leftName, score.active == 0, false, Modifier.align(Alignment.TopStart).fillMaxWidth(0.17f), score.active != 1)
             ScoreCorner(score.right, score.rightName, score.active == 1, true, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.17f), score.active != 0)
@@ -281,5 +286,5 @@ fun DialScreen(
 
 /** Botón de los lados del dial. */
 @Composable
-fun SideButton(text: String, tag: String, primary: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) =
-    PaperButton(text, tag, Modifier.fillMaxWidth().height(if (primary) 58.dp else 48.dp), primary, enabled, if (primary) 24.sp else 19.sp, onClick = onClick)
+fun SideButton(text: String, tag: String, primary: Boolean = true, enabled: Boolean = true, color: Color = Sun, onClick: () -> Unit) =
+    AppButton(text, tag, Modifier.fillMaxWidth().height(if (primary) 58.dp else 48.dp), primary, enabled, if (primary) 18.sp else 16.sp, color, onClick = onClick)

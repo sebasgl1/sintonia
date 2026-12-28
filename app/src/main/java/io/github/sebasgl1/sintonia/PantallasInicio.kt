@@ -1,5 +1,7 @@
 package io.github.sebasgl1.sintonia
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -22,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -36,14 +40,15 @@ import androidx.compose.ui.unit.sp
 @Composable
 private fun PlayCard(title: String, desc: String, tag: String, primary: Boolean, onClick: () -> Unit) {
     val p = LocalPaleta.current
-    val color = if (primary) p.botonTexto else p.texto
+    val color = if (primary) Ink else p.texto
+    val shape = RoundedCornerShape(18.dp)
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag(tag)
-            .paper(if (primary) p.boton else p.hoja, if (primary) p.botonCanto else p.hojaCanto, p, seed = tag.hashCode(), high = primary)
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag(tag).clip(shape)
+            .then(if (primary) Modifier.background(Sun) else Modifier.background(p.tarjeta).border(1.dp, p.linea, shape))
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 22.dp, vertical = 14.dp),
     ) {
-        Text(title, fontSize = 36.sp, fontWeight = FontWeight.Black, color = color)
-        Text(desc, fontSize = 19.sp, color = color)
+        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(desc, fontSize = 16.sp, color = color)
     }
 }
 
@@ -52,10 +57,10 @@ fun HomeScreen(game: Game) {
     fun setup(style: Style) { game.options = game.options.copy(style = style); game.screen = Screen.Setup }
     Page {
         Spacer(Modifier.height(44.dp))
-        Text("Sintonía", Modifier.fillMaxWidth(), fontSize = 84.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-        Text("Lean la mente de su parche", Modifier.fillMaxWidth(), fontSize = 22.sp, color = LocalPaleta.current.suave, textAlign = TextAlign.Center)
+        Text("Sintonía", Modifier.fillMaxWidth(), fontSize = 56.sp, fontWeight = FontWeight.Black, color = LocalPaleta.current.acento, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        Text("Lean la mente de su parche", Modifier.fillMaxWidth(), fontSize = 18.sp, color = LocalPaleta.current.suave, textAlign = TextAlign.Center)
         Spacer(Modifier.height(34.dp))
-        Dial(needle = 128.0, target = null, open = 0f, waves = true)
+        Dial(needle = 128.0, target = null, open = 0f)
         Spacer(Modifier.height(34.dp))
         if (game.canResume) {
             BigButton("Seguir la partida", "resume") { game.resume() }
@@ -88,8 +93,8 @@ fun HowToScreen(game: Game) {
             "👯 El parche" to "En el Modo Opinión, el tema \"El parche\" usa los nombres de los jugadores y la gente que agreguen: ¿qué tan puntual es Pipe? ¿qué tan buen bailarín es Sara?",
         )
         rules.forEach { (t, d) ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).card(t.hashCode()).padding(14.dp)) {
-                Text(t, fontWeight = FontWeight.Black, fontSize = 21.sp)
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).card().padding(14.dp)) {
+                Text(t, fontWeight = FontWeight.Black, fontSize = 17.sp)
                 Muted(d, Modifier.padding(top = 4.dp))
             }
         }
@@ -120,9 +125,9 @@ fun PlayersEditor(title: String, names: List<String>, tag: String, onChange: (Li
         FlowRow(Modifier.padding(top = 6.dp)) {
             names.forEach { n ->
                 Box(
-                    Modifier.padding(end = 8.dp, bottom = 8.dp).card(n.hashCode())
+                    Modifier.padding(end = 8.dp, bottom = 8.dp).card()
                         .clickable { onChange(names - n) }.padding(horizontal = 12.dp, vertical = 9.dp),
-                ) { Text("$n  ✕", fontSize = 17.sp) }
+                ) { Text("$n  ✕", fontSize = 15.sp) }
             }
         }
     }
@@ -280,10 +285,10 @@ fun MyCardsScreen(game: Game) {
         if (game.myCards.isEmpty()) Muted("Todavía no hay ninguna.")
         game.myCards.reversed().forEach { c ->
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 5.dp).card(c.key.hashCode()).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                Modifier.fillMaxWidth().padding(vertical = 5.dp).card().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${c.left}  ↔  ${c.right}", Modifier.weight(1f), fontSize = 18.sp)
-                TextButton(onClick = { game.removeMyCard(c) }) { Text("✕", color = LocalPaleta.current.acento, fontSize = 20.sp) }
+                Text("${c.left}  ↔  ${c.right}", Modifier.weight(1f), fontSize = 15.sp)
+                TextButton(onClick = { game.removeMyCard(c) }) { Text("✕", color = LocalPaleta.current.alerta, fontSize = 16.sp) }
             }
         }
     }
@@ -318,10 +323,10 @@ fun MyItemsScreen(game: Game) {
         game.myItems.reversed().forEach { item ->
             val t = Temas.byId(item.first)
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 5.dp).card(item.second.hashCode()).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                Modifier.fillMaxWidth().padding(vertical = 5.dp).card().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${t?.emoji ?: ""} ${item.second}", Modifier.weight(1f), fontSize = 18.sp)
-                TextButton(onClick = { game.removeMyItem(item) }) { Text("✕", color = LocalPaleta.current.acento, fontSize = 20.sp) }
+                Text("${t?.emoji ?: ""} ${item.second}", Modifier.weight(1f), fontSize = 15.sp)
+                TextButton(onClick = { game.removeMyItem(item) }) { Text("✕", color = LocalPaleta.current.alerta, fontSize = 16.sp) }
             }
         }
     }

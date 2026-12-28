@@ -15,29 +15,21 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
-// ---------- Papeles de color (iguales en modo oscuro y en modo luz) ----------
+val Ink = Color(0xFF101227)
+val Cream = Color(0xFFF7EEDC)
+val Coral = Color(0xFFFF6B5B)
+val Teal = Color(0xFF2EC4B6)
+val Sun = Color(0xFFFFC145)
+val Plum = Color(0xFF9B7BFF)
+val Panel = Color(0xFF1B1E3A)
 
-/** Amarillo del dial. */
-val Taxi = Color(0xFFFFC91F)
-val TaxiCanto = Color(0xFFFFE48A)
-/** Las dos caras de cada doblez del abanico. */
-val AbanicoLuz = Color(0xFFFFD54F)
-val AbanicoSombra = Color(0xFFE3A500)
-val Oro = Color(0xFFE0A800)
-val Tinta = Color(0xFF212226)
-val Crema = Color(0xFFFFF0B8)
-val Naranja = Color(0xFFFF962B)
-val NaranjaCanto = Color(0xFFFFC58A)
-val Rojo = Color(0xFFCF1040)
-val RojoCanto = Color(0xFFF0547A)
+/** Colores de las franjas del objetivo: 2, 3 y 4 puntos. */
+val Band2 = Color(0xFFFFC145)
+val Band3 = Color(0xFFFF8A4C)
+val Band4 = Color(0xFFFF4F6D)
 
 /** Colores que cambian entre modo oscuro y modo luz. */
 @Immutable
@@ -46,79 +38,49 @@ data class Paleta(
     val fondo: Color,
     val texto: Color,
     val suave: Color,
-    /** Hoja de papel de tarjetas y botones secundarios, y su canto. */
-    val hoja: Color,
-    val hojaCanto: Color,
+    /** Tarjetas y botones secundarios. */
+    val tarjeta: Color,
     val linea: Color,
-    /** Señala el turno. */
+    /** Títulos y textos destacados. */
     val acento: Color,
-    /** Botón principal. */
-    val boton: Color,
-    val botonCanto: Color,
-    val botonTexto: Color,
-    /** Ondas de papel detrás del dial. */
-    val onda1: Color,
-    val onda2: Color,
-    val ondaCanto: Color,
+    val alerta: Color,
     /** Borde del dial. */
     val aro: Color,
-    val aroCanto: Color,
+    /** Nombre de cada equipo. */
+    val equipos: List<Color>,
 )
 
 val Oscura = Paleta(
-    dark = true,
-    fondo = Color(0xFF26272C), texto = Color(0xFFF7F7F5), suave = Color(0xFFB9BBC4),
-    hoja = Color(0xFF383A42), hojaCanto = Color(0xFF5A5D68), linea = Color(0xFF8B8E99),
-    acento = Color(0xFFFF8297),
-    boton = Taxi, botonCanto = TaxiCanto, botonTexto = Tinta,
-    onda1 = Color(0xFF2D2F36), onda2 = Color(0xFF34363E), ondaCanto = Color(0xFF42444D),
-    aro = Color(0xFF53565F), aroCanto = Color(0xFF71747F),
+    dark = true, fondo = Ink, texto = Color(0xFFECEAF6), suave = Color(0xFFA2A4C2),
+    tarjeta = Panel, linea = Color(0xFF3E4270), acento = Sun, alerta = Coral,
+    aro = Color(0xFF2A2D4F), equipos = listOf(Teal, Plum),
 )
 
 val Clara = Paleta(
-    dark = false,
-    fondo = Color(0xFFF7F7F5), texto = Tinta, suave = Color(0xFF5B5D66),
-    hoja = Color(0xFFFFFFFF), hojaCanto = Color(0xFFFFFFFF), linea = Color(0xFF80828C),
-    acento = Color(0xFFBF0C39),
-    boton = Tinta, botonCanto = Color(0xFF55575F), botonTexto = Taxi,
-    onda1 = Color(0xFFEFEEE9), onda2 = Color(0xFFE5E4DD), ondaCanto = Color(0xFFFFFFFF),
-    aro = Tinta, aroCanto = Color(0xFF55575F),
+    dark = false, fondo = Color(0xFFF4F2FB), texto = Panel, suave = Color(0xFF5C5F82),
+    tarjeta = Color(0xFFFFFFFF), linea = Color(0xFFB4B6D2), acento = Panel, alerta = Color(0xFFC2331F),
+    aro = Color(0xFF2A2D4F), equipos = listOf(Color(0xFF0B756B), Color(0xFF5B3FD0)),
 )
 
 val LocalPaleta = staticCompositionLocalOf { Oscura }
 
-// ---------- Tipografía ----------
-
-val Londrina = FontFamily(
-    Font(R.font.londrina_solid_regular, FontWeight.Normal),
-    Font(R.font.londrina_solid_black, FontWeight.Black),
-)
-
 /** Sin alto de línea fijo: así los títulos grandes no se montan cuando pasan a dos líneas. */
-private fun TextStyle.papel() = copy(fontFamily = Londrina, lineHeight = TextUnit.Unspecified, letterSpacing = 0.sp)
-
-private val Letras = Typography().let { t ->
-    Typography(
-        displayLarge = t.displayLarge.papel(), displayMedium = t.displayMedium.papel(), displaySmall = t.displaySmall.papel(),
-        headlineLarge = t.headlineLarge.papel(), headlineMedium = t.headlineMedium.papel(), headlineSmall = t.headlineSmall.papel(),
-        titleLarge = t.titleLarge.papel(), titleMedium = t.titleMedium.papel(), titleSmall = t.titleSmall.papel(),
-        bodyLarge = t.bodyLarge.papel().copy(fontSize = 18.sp), bodyMedium = t.bodyMedium.papel().copy(fontSize = 17.sp), bodySmall = t.bodySmall.papel().copy(fontSize = 15.sp),
-        labelLarge = t.labelLarge.papel().copy(fontSize = 18.sp), labelMedium = t.labelMedium.papel(), labelSmall = t.labelSmall.papel(),
-    )
-}
+private val Letras = Typography().let { t -> t.copy(bodyLarge = t.bodyLarge.copy(lineHeight = TextUnit.Unspecified)) }
 
 @Composable
 fun SintoniaTheme(dark: Boolean, content: @Composable () -> Unit) {
     val p = if (dark) Oscura else Clara
     val base = if (dark) darkColorScheme() else lightColorScheme()
     val scheme = base.copy(
-        primary = p.boton, onPrimary = p.botonTexto,
-        secondaryContainer = p.hoja, onSecondaryContainer = p.texto,
+        // En modo luz el amarillo no se lee como texto: los textos y campos usan el azul noche
+        primary = if (dark) Sun else Panel, onPrimary = if (dark) Ink else Color.White,
+        secondaryContainer = if (dark) Color(0xFF2B2E52) else Color(0xFFE4E1F4), onSecondaryContainer = p.acento,
         background = p.fondo, onBackground = p.texto,
-        surface = p.hoja, onSurface = p.texto,
-        surfaceVariant = p.onda2, onSurfaceVariant = p.suave,
-        surfaceContainer = p.hoja, surfaceContainerHigh = p.hoja, surfaceContainerHighest = p.onda2,
-        error = p.acento, outline = p.linea,
+        surface = p.tarjeta, onSurface = p.texto,
+        surfaceVariant = if (dark) Color(0xFF2A2D4F) else Color(0xFFE4E1F4), onSurfaceVariant = p.suave,
+        surfaceContainer = p.tarjeta, surfaceContainerHigh = p.tarjeta,
+        surfaceContainerHighest = if (dark) Color(0xFF2A2D4F) else Color(0xFFE4E1F4),
+        error = p.alerta, outline = p.linea,
     )
     val view = LocalView.current
     SideEffect {

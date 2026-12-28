@@ -12,7 +12,6 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
-import androidx.core.content.res.ResourcesCompat
 import java.io.File
 
 /** Imagen con el resultado de la partida, para mandarla al grupo. */
@@ -20,25 +19,25 @@ object ShareCard {
     private const val W = 1080
     private const val H = 1440
 
-    private val INK = Color.parseColor("#26272C")
-    private val PANEL = Color.parseColor("#383A42")
-    private val CREAM = Color.parseColor("#FFC91F")
-    private val SUN = Color.parseColor("#FFC91F")
-    private val NEEDLE = Color.parseColor("#212226")
-    private val TEXT = Color.parseColor("#F7F7F5")
-    private val MUTED = Color.parseColor("#B9BBC4")
-    private val TEAMS = intArrayOf(Color.parseColor("#FFC91F"), Color.parseColor("#FF962B"))
-    private val BANDS = intArrayOf(Color.parseColor("#FFF0B8"), Color.parseColor("#FF962B"), Color.parseColor("#CF1040"))
+    private val INK = Color.parseColor("#101227")
+    private val PANEL = Color.parseColor("#1B1E3A")
+    private val CREAM = Color.parseColor("#F7EEDC")
+    private val SUN = Color.parseColor("#FFC145")
+    private val CORAL = Color.parseColor("#FF6B5B")
+    private val TEXT = Color.parseColor("#ECEAF6")
+    private val MUTED = Color.parseColor("#A2A4C2")
+    private val TEAMS = intArrayOf(Color.parseColor("#2EC4B6"), Color.parseColor("#9B7BFF"))
+    private val BANDS = intArrayOf(Color.parseColor("#FFC145"), Color.parseColor("#FF8A4C"), Color.parseColor("#FF4F6D"))
 
-    fun render(m: Match, regular: Typeface = Typeface.DEFAULT, bold: Typeface = Typeface.DEFAULT_BOLD, teamName: (Int) -> String): Bitmap {
+    fun render(m: Match, teamName: (Int) -> String): Bitmap {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(INK)
         val pad = 72f
         var y = 120f
 
-        fun paint(size: Float, color: Int, strong: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size; this.color = color; typeface = if (strong) bold else regular
+        fun paint(size: Float, color: Int, bold: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size; this.color = color; typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
         /** Texto con saltos de línea; devuelve el alto ocupado. */
         fun text(t: String, p: TextPaint, x: Float = pad, width: Int = (W - 2 * pad).toInt(), align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL, maxLines: Int = 3): Float {
@@ -141,20 +140,18 @@ object ShareCard {
         val ty = cy - (r * 0.93 * Math.sin(ang)).toFloat()
         p.strokeCap = Paint.Cap.ROUND
         p.style = Paint.Style.STROKE
-        p.color = Color.WHITE; p.strokeWidth = 22f; c.drawLine(cx, cy, tx, ty, p)
-        p.color = NEEDLE; p.strokeWidth = 14f; c.drawLine(cx, cy, tx, ty, p)
+        p.color = INK; p.strokeWidth = 20f; c.drawLine(cx, cy, tx, ty, p)
+        p.color = CORAL; p.strokeWidth = 10f; c.drawLine(cx, cy, tx, ty, p)
         p.style = Paint.Style.FILL
-        p.color = NEEDLE; c.drawCircle(cx, cy, r * 0.13f, p)
-        p.color = SUN; c.drawCircle(cx, cy, r * 0.055f, p)
+        p.color = INK; c.drawCircle(cx, cy, r * 0.09f, p)
+        p.color = CORAL; c.drawCircle(cx, cy, r * 0.045f, p)
     }
 
     /** Guarda la imagen y abre el menú de compartir de Android (WhatsApp, etc.). */
     fun share(ctx: Context, m: Match, teamName: (Int) -> String) {
         val dir = File(ctx.cacheDir, "shares").apply { mkdirs() }
         val file = File(dir, "sintonia-resultado.png")
-        val regular = runCatching { ResourcesCompat.getFont(ctx, R.font.londrina_solid_regular) }.getOrNull() ?: Typeface.DEFAULT
-        val bold = runCatching { ResourcesCompat.getFont(ctx, R.font.londrina_solid_black) }.getOrNull() ?: Typeface.DEFAULT_BOLD
-        val bmp = render(m, regular, bold, teamName)
+        val bmp = render(m, teamName)
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bmp.recycle()
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.updates", file)

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
@@ -137,7 +139,7 @@ fun App(game: Game, fx: SoundFx) {
     }
 
     CompositionLocalProvider(LocalFx provides fx) {
-        Box(Modifier.fillMaxSize().paperGrain(p).background(p.fondo).windowInsetsPadding(StableInsets)) {
+        Box(Modifier.fillMaxSize().background(p.fondo).windowInsetsPadding(StableInsets)) {
             AnimatedContent(targetState = s, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { screen ->
                 val lying = game.landscape && screen != Screen.Home && screen != Screen.HowTo && screen != Screen.Setup && screen != Screen.MyCards
                 Box(if (lying) Modifier.fillMaxSize().lyingDown() else Modifier.fillMaxSize()) {
@@ -179,10 +181,10 @@ fun QuitOverlay(lying: Boolean, onStay: () -> Unit, onQuit: () -> Unit) {
     Box(Modifier.fillMaxSize().then(if (lying) Modifier.lyingDown() else Modifier)) {
         Box(Modifier.fillMaxSize().background(Color(0xCC000000)).clickable(onClick = onStay), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.padding(24.dp).widthIn(max = 380.dp).paper(p.hoja, p.hojaCanto, p, seed = 31, high = true)
+                Modifier.padding(24.dp).widthIn(max = 380.dp).clip(RoundedCornerShape(20.dp)).background(p.tarjeta)
                     .clickable(enabled = false) {}.padding(22.dp),
             ) {
-                Text("¿Salir de la partida?", fontSize = 28.sp, fontWeight = FontWeight.Black)
+                Text("¿Salir de la partida?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Muted("Se pierde la partida en curso.", Modifier.padding(top = 6.dp, bottom = 16.dp))
                 BigButton("Seguir jugando", "seguir") { onStay() }
                 LinkButton("Salir", "salir", Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)) { onQuit() }
