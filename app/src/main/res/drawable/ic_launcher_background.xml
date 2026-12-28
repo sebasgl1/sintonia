@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ondas de papel detrás del dial -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#26272C" android:pathData="M0,0 H108 V108 H0 Z" />
+    <path android:fillColor="#000000" android:fillAlpha="0.18" android:pathData="M2,68.7 A52,52 0 0,1 106,68.7 V108 H2 Z" />
+    <path android:fillColor="#42444D" android:pathData="M2,67.5 A52,52 0 0,1 106,67.5 V108 H2 Z" />
+    <path android:fillColor="#303239" android:pathData="M2,68.0 A52,52 0 0,1 106,68.0 V108 H2 Z" />
+    <path android:fillColor="#000000" android:fillAlpha="0.18" android:pathData="M13,68.7 A41,41 0 0,1 95,68.7 V108 H13 Z" />
+    <path android:fillColor="#4E515B" android:pathData="M13,67.5 A41,41 0 0,1 95,67.5 V108 H13 Z" />
+    <path android:fillColor="#3A3C45" android:pathData="M13,68.0 A41,41 0 0,1 95,68.0 V108 H13 Z" />
+</vector>

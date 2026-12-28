@@ -85,6 +85,7 @@ class FlowTest {
             try {
                 tap("play")
                 tap("mode-juntos")
+                tap("personalizar")
                 tap("acostado")                     // esta prueba juega con el celular derecho
                 repeat(4) { tap("cartas-menos") }   // 3 cartas
                 tap("start")
@@ -101,6 +102,7 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             try {
                 tap("play")
+                tap("personalizar")
                 tap("pack-picante")
                 tap("start")
                 tap("ver-carta")
@@ -124,6 +126,7 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             try {
                 tap("play")
+                tap("personalizar")
                 type("players-0-input", "Ana"); tap("players-0-add")
                 type("players-1-input", "Beto"); tap("players-1-add")
                 tap("pista-escrita")
@@ -153,6 +156,7 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             try {
                 tap("play")
+                tap("personalizar")
                 tap("mis-cartas")
                 type("mia-izq", "Plan de Pipe")
                 type("mia-der", "Plan de Sara")
@@ -193,15 +197,16 @@ class FlowTest {
     fun modoOpinion() {
         ActivityScenario.launch(MainActivity::class.java).use {
             try {
-                tap("play")
-                tap("estilo-opinion")
+                tap("play-opinion")
+                tap("personalizar")
                 assertTrue("la pista escrita no aplica", !has("pista-escrita"))
                 tap("start")
                 tap("ver-carta")
                 rule.waitUntil(5000) { has("opcion-0") && has("tema") }
-                rule.onNodeWithTag("esconder").assertIsNotEnabled()   // primero escoger y ubicar
+                assertTrue("primero se escoge", !has("esconder"))
                 press("opcion-0")
                 rule.waitUntil(5000) { seen("Toca el dial") }
+                rule.onNodeWithTag("esconder").assertIsNotEnabled()   // falta ubicarlo
                 placeAndHide()
                 tap("aguja-der")
                 tap("bloquear")
@@ -219,9 +224,9 @@ class FlowTest {
     fun opinionElParcheConMisElementos() {
         ActivityScenario.launch(MainActivity::class.java).use {
             try {
-                tap("play")
-                tap("estilo-opinion")
+                tap("play-opinion")
                 tap("mode-juntos")
+                tap("personalizar")
                 tap("acostado")                    // celular derecho
                 tap("mis-cartas")
                 tap("mio-tema-parche")
@@ -236,6 +241,7 @@ class FlowTest {
                 assertTrue(seen("La tía Gloria"))
                 press("opcion-0")
                 // El psíquico cambia de idea y escribe su propia opción
+                press("cambiar-opcion")
                 press("opcion-otro")
                 type("opcion-input", "La finca de Sara")
                 tap("opcion-ok")
@@ -244,6 +250,21 @@ class FlowTest {
                 assertTrue(seen("La finca de Sara"))
                 tap("bloquear")
                 rule.waitUntil(8000) { has("resultado") }
+            } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
+        }
+    }
+
+    @Test
+    fun modoOscuroYModoLuz() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            try {
+                repeat(2) { tap("modo-color"); rule.waitUntil(5000) { has("play") && has("dial") } }
+                tap("play")
+                tap("personalizar")
+                tap("color-luz")
+                tap("start")
+                playRound("izquierda")
+                rule.waitUntil(5000) { has("ver-carta") }
             } catch (e: Throwable) { throw AssertionError("Pantalla: ${dump()}", e) }
         }
     }

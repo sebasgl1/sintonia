@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fondo">#FF101227</color>
-    <color name="icono_fondo">#FF1B1E3A</color>
+    <color name="fondo">#FFF7F7F5</color>
+    <bool name="barras_claras">true</bool>
     <style name="Theme.Sintonia" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/fondo</item>
         <item name="android:statusBarColor">@color/fondo</item>
         <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:windowLightStatusBar">@bool/barras_claras</item>
     </style>
 </resources>

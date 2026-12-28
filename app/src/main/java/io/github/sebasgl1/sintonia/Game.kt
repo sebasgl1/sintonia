@@ -26,6 +26,9 @@ sealed interface Screen {
     data object End : Screen
 }
 
+/** Modo oscuro, modo luz o el que tenga el celular. */
+enum class Apariencia { SISTEMA, OSCURO, LUZ }
+
 /** Estado de la app (pantalla, ajustes y partida). */
 class Game(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("sintonia", Context.MODE_PRIVATE)
@@ -40,6 +43,9 @@ class Game(private val ctx: Context) {
     var sound by mutableStateOf(true)
     /** Jugar con el celular acostado (dial más grande). */
     var landscape by mutableStateOf(true)
+    var look by mutableStateOf(Apariencia.SISTEMA)
+    /** Si los ajustes de "Personalizar" están abiertos. */
+    var customizing by mutableStateOf(false)
     /** Posición de la aguja mientras el equipo adivina. */
     var needle by mutableStateOf(90.0)
     var lastRound by mutableStateOf<Round?>(null)
@@ -107,7 +113,13 @@ class Game(private val ctx: Context) {
     fun setClue(c: String) { match?.setClue(c); changed() }
 
     /** Modo opinión: el psíquico escoge una opción (o escribe la suya). */
-    fun pick(item: String) { match?.setClue(item); changed() }
+    fun pick(item: String) {
+        val m = match ?: return
+        val before = m.clue
+        m.setClue(item)
+        if (m.clue != before) placed = null   // otra cosa: se vuelve a ubicar
+        changed()
+    }
 
     /** Modo opinión: el psíquico mueve el objetivo. */
     fun place(v: Double) { placed = v.coerceIn(Scoring.MIN, Scoring.MAX) }
@@ -262,6 +274,7 @@ class Game(private val ctx: Context) {
             .putString("options", optionsJson(options).toString())
             .putBoolean("sound", sound)
             .putBoolean("acostado", landscape)
+            .putString("apariencia", look.name)
             .apply()
     }
 
@@ -270,6 +283,7 @@ class Game(private val ctx: Context) {
             ?: Options(packs = Cartas.defaultPacks)
         sound = prefs.getBoolean("sound", true)
         landscape = prefs.getBoolean("acostado", true)
+        look = runCatching { Apariencia.valueOf(prefs.getString("apariencia", "SISTEMA")!!) }.getOrDefault(Apariencia.SISTEMA)
         // Paquetes nuevos: se activan una vez para quien ya tenía su configuración guardada
         val known = prefs.getStringSet("paquetes_vistos", null)
             ?: if (prefs.contains("options")) setOf("clasicas", "parche", "comida", "entretenimiento", "vida", "picante") else null
